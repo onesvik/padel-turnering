@@ -1,0 +1,78 @@
+@import "tailwindcss";
+@import "@fontsource/big-shoulders-display/600";
+@import "@fontsource/big-shoulders-display/800";
+@import "@fontsource-variable/instrument-sans";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --font-display: "Big Shoulders Display", "Instrument Sans Variable", sans-serif;
+
+  --color-night: #061629;
+  --color-court: #0c2d52;
+  --color-court-2: #123d6b;
+  --color-glass: rgb(255 255 255 / 0.06);
+  --color-line: rgb(244 247 242 / 0.16);
+  --color-chalk: #f4f7f2;
+  --color-mute: #93a9c0;
+  --color-ball: #d7ff3d;
+  --color-ball-ink: #1c2600;
+  --color-clay: #ff7a45;
+  --color-win: #7ef0a8;
+  --color-loss: #ff8f8f;
+
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-night);
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply font-sans text-chalk antialiased;
+    min-height: 100dvh;
+    background:
+      radial-gradient(120% 60% at 100% 0%, rgb(215 255 61 / 0.08), transparent 55%),
+      radial-gradient(90% 50% at 0% 100%, rgb(18 61 107 / 0.7), transparent 60%),
+      var(--color-night);
+    background-attachment: fixed;
+  }
+  /* Faint court lines behind everything. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, rgb(244 247 242 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(244 247 242 / 0.035) 1px, transparent 1px);
+    background-size: 100% 33.333vh, 50vw 100%;
+    mask-image: linear-gradient(to bottom, black, transparent 80%);
+  }
+  button {
+    cursor: pointer;
+  }
+  input,
+  select {
+    font: inherit;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}

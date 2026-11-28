@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import { buildBracket, seeded } from "./schedule";
+import { outcome, resultFromSets, validate } from "./scoring";
+import { individualStandings, teamStandings } from "./standings";
+import { headToHead, playerStats } from "./stats";
+import {
+  addParticipant,
+  champion,
+  createTournament,
+  currentRound,
+  type NewTournament,
+  nextRound,
+  nextStep,
+  pendingPairs,
+  roundMatches,
+  setActive,
+  setResult,
+  startKnockout,
+  withdrawTeam,
+} from "./tournament";
+import type { Match, Tournament } from "./types";
+
+const players = (n: number) => Array.from({ length: n }, (_, i) => ({ playerId: `p${i}`, name: `P${i}` }));
+
+const base = (over: Partial<NewTournament>): NewTournament => ({
+  name: "Test",
+  date: "2026-11-28",
+  format: "americano",
+  scoring: { kind: "points", target: 24, mode: "total" },
+  courts: ["1", "2"],
+  players: players(8),
+  ...over,
+});
+
+/** Scores every open match in the current round; side a wins unless `bWins` says otherwise. */
+function playRound(t: Tournament, bWins: (m: Match) => boolean = () => false): Tournament {
+  const cur = currentRound(t);
+  if (!cur) return t;
+  for (const m of roundMatches(t, cur.index)) {
+    if (m.result) continue;
+    t = setResult(t, m.id, bWins(m) ? { a: 10, b: 14 } : { a: 14, b: 10 });
+  }
+  return t;
+}
+
+/** Plays rounds until the round robin is over. */
+function playRoundRobin(t: Tournament, rng: () => number): Tournament {
+  t = playRound(t);
+  for (let i = 0; i < 30 && nextStep(t) === "round"; i++) t = playRound(nextRound(t, rng));
+  return t;
+}
+
+const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("americano", () => {
+  it("rarely repeats partners", () => {
+    const rng = seeded(1);
+    let t = createTournament(base({}), rng);
+    for (let r = 1; r < 7; r++) t = nextRound(playRound(t), rng);
+    const partners = new Map<string, number>();
+    for (const m of t.matches) {
+      for (const [x, y] of [m.a, m.b]) partners.set(pairKey(x, y), (partners.get(pairKey(x, y)) ?? 0) + 1);
+    }
+    // 8 players, 7 rounds: 28 partner slots across 28 possible pairs.
+    expect(Math.max(...partners.values())).toBeLessThanOrEqual(2);
+    expect(partners.size).toBeGreaterThanOrEqual(24);
+  });
+
+  it("spreads byes evenly when players don't fill the courts", () => {
+    const rng = seeded(2);
+    let t = createTournament(base({ players: players(10) }), rng);
+    for (let r = 1; r < 5; r++) t = nextRound(playRound(t), rng);
+    const byes = new Map<string, number>();
+    for (const r of t.rounds) for (const id of r.byes) byes.set(id, (byes.get(id) ?? 0) + 1);
+    expect(t.rounds.every((r) => r.byes.length === 2)).toBe(true);
+    expect([...byes.values()].every((n) => n === 1)).toBe(true);
+    expect(byes.size).toBe(10);
+  });
+
+  it("puts a late joiner straight into the next round and drops a removed player", () => {
+    const rng = seeded(3);
+    let t = createTournament(base({ players: players(9) }), rng);
+    t = addParticipant(playRound(t), { name: "Late" });
+    const late = t.participants.at(-1)!.id;
+    const leaving = t.participants[0]!.id;
+    t = setActive(t, leaving, false);
+    t = nextRound(t, rng);
+    const ids = roundMatches(t, 1).flatMap((m) => [...m.a, ...m.b]);
+    expect(ids).toContain(late);
+    expect(ids).not.toContain(leaving);
+    expect(currentRound(t)!.byes).not.toContain(leaving);
+  });
+
+  it("ranks by average points so missed rounds don't count against you", () => {
+    const rng = seeded(4);
+    let t = createTournament(base({ players: players(4), courts: ["1"] }), rng);
+    t = playRound(t);
+    t = addParticipant(t, { name: "Late" });
+    const standings = individualStandings(t);
+    expect(standings.map((l) => l.average).slice(0, 2)).toEqual([14, 14]);
+    expect(standings.find((l) => l.id === t.participants.at(-1)!.id)?.played).toBe(0);
+  });
+});
+
+describe("mexicano", () => {
+  it("pairs 1st+4th against 2nd+3rd after the first round", () => {
+    const rng = seeded(5);
+    let t = createTournament(base({ format: "mexicano", players: players(4), courts: ["1"] }), rng);
+    const first = roundMatches(t, 0)[0]!;
+    t = setResult(t, first.id, { a: 20, b: 4 });
+    t = nextRound(t, rng);
+    const [r1, r2, r3, r4] = individualStandings({ ...t, matches: t.matches.filter((m) => m.round === 0) }).map(
+      (l) => l.id,
+    );
+    const m = roundMatches(t, 1)[0]!;
+    expect(new Set(m.a)).toEqual(new Set([r1, r4]));
+    expect(new Set(m.b)).toEqual(new Set([r2, r3]));
+  });
+});
+
+describe("fixed teams", () => {
+  it("plays every pair once, then is done", () => {
+    const rng = seeded(6);
+    let t = createTournament(base({ format: "teams", players: players(10) }), rng);
+    t = playRoundRobin(t, rng);
+    expect(t.matches).toHaveLength(10);
+    expect(pendingPairs(t)).toHaveLength(0);
+    expect(nextStep(t)).toBe("done");
+    for (const r of t.rounds) {
+      const teams = roundMatches(t, r.index).flatMap((m) => [m.teamA, m.teamB]);
+      expect(new Set(teams).size).toBe(teams.length);
+    }
+  });
+
+  it("gives walkovers to every team a withdrawn team hasn't met", () => {
+    const rng = seeded(7);
+    let t = createTournament(base({ format: "teams", players: players(8) }), rng);
+    t = playRound(t);
+    const leaving = t.teams[0]!.id;
+    const metBefore = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving).length;
+    t = withdrawTeam(t, leaving);
+    const theirs = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving);
+    expect(theirs).toHaveLength(3);
+    expect(theirs.filter((m) => m.result?.walkover)).toHaveLength(3 - metBefore);
+    const table = teamStandings(t);
+    expect(table.at(-1)!.id).toBe(leaving);
+  });
+});
+
+describe("groups and knockout", () => {
+  it("runs groups, crosses A1 v B2 in the semis and crowns a champion", () => {
+    const rng = seeded(8);
+    let t = createTournament(
+      base({ format: "groups", players: players(16), groupCount: 2, advancePerGroup: 2, courts: ["1", "2", "3", "4"] }),
+      rng,
+    );
+    expect(t.teams.filter((tm) => tm.group === 0)).toHaveLength(4);
+    t = playRoundRobin(t, rng);
+    expect(nextStep(t)).toBe("knockout");
+    t = startKnockout(t, rng);
+    const semis = t.matches.filter((m) => m.stage === "knockout");
+    expect(semis).toHaveLength(2);
+    const groupOf = (id: string | undefined) => t.teams.find((tm) => tm.id === id)?.group;
+    for (const m of semis) expect(groupOf(m.teamA)).not.toBe(groupOf(m.teamB));
+    t = nextRound(playRound(t), rng);
+    expect(t.matches.filter((m) => m.stage === "knockout")).toHaveLength(3);
+    t = playRound(t, () => true);
+    const final = t.matches.at(-1)!;
+    expect(champion(t)).toBe(final.teamB);
+    expect(nextStep(t)).toBe("done");
+  });
+
+  it("gives top seeds the byes", () => {
+    expect(buildBracket(["s1", "s2", "s3"])).toEqual(["s1", null, "s2", "s3"]);
+    expect(buildBracket(["s1", "s2", "s3", "s4", "s5"])).toEqual(["s1", null, "s4", "s5", "s2", null, "s3", null]);
+  });
+
+  it("walks the opponent through when a knockout team withdraws", () => {
+    const rng = seeded(9);
+    let t = createTournament(base({ format: "groups", players: players(8), groupCount: 1, advancePerGroup: 4 }), rng);
+    t = startKnockout(playRoundRobin(t, rng), rng);
+    const semi = t.matches.find((m) => m.stage === "knockout")!;
+    t = withdrawTeam(t, semi.teamA!);
+    expect(t.matches.find((m) => m.id === semi.id)?.result?.walkover).toBe("b");
+  });
+});
+
+describe("scoring", () => {
+  it("checks scores against the format", () => {
+    const total = { kind: "points", target: 24, mode: "total" } as const;
+    expect(validate(total, { a: 15, b: 9 })).toBeUndefined();
+    expect(validate(total, { a: 15, b: 10 })).toBeDefined();
+    const sets = { kind: "sets", bestOf: 3, gamesPerSet: 6 } as const;
+    expect(validate(sets, resultFromSets([[6, 4], [3, 6], [7, 5]]))).toBeUndefined();
+    expect(validate(sets, resultFromSets([[6, 4], [3, 6]]))).toBeDefined();
+  });
+
+  it("decides sets matches by sets, not games", () => {
+    expect(outcome(resultFromSets([[0, 6], [7, 6], [7, 6]]))).toBe("a");
+  });
+});
+
+describe("stats", () => {
+  it("tracks a saved player across tournaments", () => {
+    const rng = seeded(10);
+    const t1 = playRound(createTournament(base({ players: players(4), courts: ["1"] }), rng));
+    const t2 = playRound(createTournament(base({ players: players(4), courts: ["1"], date: "2026-12-05" }), rng));
+    const stats = playerStats("p0", [t2, t1]);
+    expect(stats.tournaments).toBe(2);
+    expect(stats.matches).toBe(2);
+    expect(stats.history.map((h) => h.date)).toEqual(["2026-11-28", "2026-12-05"]);
+    expect(stats.partners.reduce((s, r) => s + r.matches, 0)).toBe(2);
+    const h = headToHead("p0", "p1", [t1, t2]);
+    expect(h.against.matches + h.together.matches).toBe(2);
+  });
+});

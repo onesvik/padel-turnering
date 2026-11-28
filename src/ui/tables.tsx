@@ -1,0 +1,163 @@
+import { bracketEntrants, bracketRoundName, bracketRounds } from "../domain/schedule";
+import { formatResult, outcome } from "../domain/scoring";
+import { individualStandings, teamStandings } from "../domain/standings";
+import { champion, participant, team, teamName } from "../domain/tournament";
+import type { Player, Tournament } from "../domain/types";
+import { Icon } from "./kit";
+import { Avatar } from "./people";
+
+const fmtAvg = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function Rank({ n }: { n: number }) {
+  return (
+    <span
+      className={`grid size-7 shrink-0 place-items-center rounded-full font-display text-base font-extrabold tabular ${
+        n === 1 ? "bg-ball text-ball-ink" : n <= 3 ? "bg-chalk/15" : "text-mute"
+      }`}
+    >
+      {n}
+    </span>
+  );
+}
+
+export function IndividualTable({ t, players }: { t: Tournament; players: Player[] }) {
+  const lines = individualStandings(t);
+  return (
+    <div className="overflow-hidden rounded-2xl bg-court/70 ring-1 ring-line">
+      <div className="grid grid-cols-[auto_1fr_repeat(3,1.9rem)_2.4rem] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
+        <span className="w-7" />
+        <span>Player</span>
+        <span className="text-right">P</span>
+        <span className="text-right">W</span>
+        <span className="text-right">+/-</span>
+        <span className="text-right text-ball">Avg</span>
+      </div>
+      {lines.map((l, i) => {
+        const p = participant(t, l.id);
+        const photo = players.find((pl) => pl.id === p?.playerId)?.photo;
+        return (
+          <div
+            key={l.id}
+            className={`grid grid-cols-[auto_1fr_repeat(3,1.9rem)_2.4rem] items-center gap-x-1.5 px-3 py-2 tabular ${
+              i % 2 ? "bg-white/[0.02]" : ""
+            } ${p?.active ? "" : "opacity-50"}`}
+          >
+            <Rank n={i + 1} />
+            <span className="flex min-w-0 items-center gap-2">
+              <Avatar name={p?.name ?? "?"} photo={photo} size={24} />
+              <span className="truncate font-semibold">{p?.name}</span>
+            </span>
+            <span className="text-right text-mute">{l.played}</span>
+            <span className="text-right">{l.won}</span>
+            <span className="text-right text-mute">{signed(l.pointsFor - l.pointsAgainst)}</span>
+            <span className="text-right font-display text-xl font-extrabold text-ball">{fmtAvg(l.average)}</span>
+          </div>
+        );
+      })}
+      <div className="border-t border-line px-3 py-2 text-xs text-mute">
+        Ranked by average points per match, so players who sat out or joined late aren't behind.
+      </div>
+    </div>
+  );
+}
+
+export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number; cutoff?: number }) {
+  const lines = teamStandings(t, group);
+  return (
+    <div className="overflow-hidden rounded-2xl bg-court/70 ring-1 ring-line">
+      <div className="grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
+        <span className="w-7" />
+        <span>{group !== undefined ? `Group ${String.fromCharCode(65 + group)}` : "Team"}</span>
+        <span className="text-right">P</span>
+        <span className="text-right">W</span>
+        <span className="text-right">L</span>
+        <span className="text-right">+/-</span>
+      </div>
+      {lines.map((l, i) => {
+        const tm = team(t, l.id);
+        return (
+          <div
+            key={l.id}
+            className={`grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 px-3 py-2 tabular ${
+              cutoff !== undefined && i === cutoff - 1 ? "border-b border-dashed border-ball/50" : ""
+            } ${tm?.withdrawn ? "opacity-45" : ""}`}
+          >
+            <Rank n={i + 1} />
+            <span className="min-w-0 text-sm leading-tight font-semibold">
+              {tm?.name ? (
+                <span className="block truncate">{tm.name}</span>
+              ) : (
+                tm?.memberIds.map((pid) => (
+                  <span key={pid} className="block truncate">
+                    {participant(t, pid)?.name}
+                  </span>
+                ))
+              )}
+              {tm?.withdrawn && <span className="text-xs font-bold text-clay uppercase">withdrew</span>}
+            </span>
+            <span className="text-right text-mute">{l.played}</span>
+            <span className="text-right font-display text-xl font-extrabold text-ball">{l.won}</span>
+            <span className="text-right text-mute">{l.lost}</span>
+            <span className="text-right text-mute">{signed(l.pointsFor - l.pointsAgainst)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Bracket({ t }: { t: Tournament }) {
+  if (!t.bracket) return null;
+  const total = bracketRounds(t.bracket);
+  const winner = champion(t);
+  return (
+    <div className="-mx-4 overflow-x-auto px-4 pb-2">
+      <div className="flex min-w-max gap-3">
+        {Array.from({ length: total }, (_, r) => {
+          const entrants = bracketEntrants(t.bracket!, t.matches, r);
+          return (
+            <div key={r} className="flex w-56 flex-col">
+              <div className="mb-2 text-xs font-bold tracking-widest text-mute uppercase">{bracketRoundName(r, total)}</div>
+              <div className="flex flex-1 flex-col justify-around gap-3">
+                {Array.from({ length: entrants.length / 2 }, (_, slot) => {
+                  const m = t.matches.find((mm) => mm.stage === "knockout" && mm.bracketRound === r && mm.slot === slot);
+                  const o = m?.result ? outcome(m.result) : undefined;
+                  const row = (i: 0 | 1) => {
+                    const id = entrants[slot * 2 + i];
+                    const won = o === (i === 0 ? "a" : "b");
+                    return (
+                      <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${won ? "font-bold text-ball" : ""}`}>
+                        <span className="truncate">{id === null ? "Bye" : id === undefined ? "TBD" : teamName(t, id)}</span>
+                        {m?.result && !m.result.walkover && (
+                          <span className="tabular">{i === 0 ? m.result.a : m.result.b}</span>
+                        )}
+                      </div>
+                    );
+                  };
+                  return (
+                    <div key={slot} className="divide-y divide-line overflow-hidden rounded-xl bg-court/80 ring-1 ring-line">
+                      {row(0)}
+                      {row(1)}
+                      {m?.result?.sets && m.result.sets.length > 1 && <div className="px-3 py-1 text-right text-[11px] text-mute">{formatResult(m.result)}</div>}
+                      {m?.result?.walkover && <div className="px-3 py-1 text-right text-[11px] text-mute">Walkover</div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        {winner && (
+          <div className="flex w-44 flex-col justify-center">
+            <div className="rounded-2xl bg-ball p-4 text-ball-ink">
+              <Icon name="trophy" className="mb-1 size-7" />
+              <div className="text-xs font-bold tracking-widest uppercase opacity-70">Champions</div>
+              <div className="font-display text-2xl leading-tight font-extrabold uppercase">{teamName(t, winner)}</div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
