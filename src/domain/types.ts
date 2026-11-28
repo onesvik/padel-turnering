@@ -1,0 +1,102 @@
+export type Id = string;
+
+export interface Player {
+  id: Id;
+  name: string;
+  nickname?: string;
+  /** Resized JPEG as a data URL. */
+  photo?: string;
+  hand?: "left" | "right";
+  createdAt: number;
+}
+
+export type Format = "americano" | "mexicano" | "teams" | "groups";
+
+/**
+ * - points/games "total": a fixed number of points is played (e.g. 24 → 15-9).
+ * - points/games "first-to": first side to reach the target wins.
+ * - time: play until the round clock runs out, then enter the score.
+ */
+export type Scoring =
+  | { kind: "points"; target: number; mode: "total" | "first-to" }
+  | { kind: "games"; target: number; mode: "total" | "first-to" }
+  | { kind: "sets"; bestOf: 1 | 3 | 5; gamesPerSet: number }
+  | { kind: "time"; minutes: number; unit: "points" | "games" };
+
+/** Someone playing in one tournament. Guests have no playerId. */
+export interface Participant {
+  id: Id;
+  playerId?: Id;
+  name: string;
+  active: boolean;
+}
+
+export interface Team {
+  id: Id;
+  memberIds: [Id, Id];
+  name?: string;
+  withdrawn: boolean;
+  group?: number;
+}
+
+export type Side = "a" | "b";
+
+export interface Result {
+  /** Points or games won by each side. For sets: total games. */
+  a: number;
+  b: number;
+  sets?: [number, number][];
+  /** Set when a side won without playing. */
+  walkover?: Side;
+}
+
+export type Stage = "main" | "group" | "knockout";
+
+export interface Match {
+  id: Id;
+  /** Index into Tournament.rounds; -1 for walkovers awarded outside a round. */
+  round: number;
+  /** Index into Tournament.courts; -1 when not on a court. */
+  court: number;
+  a: [Id, Id];
+  b: [Id, Id];
+  teamA?: Id;
+  teamB?: Id;
+  stage: Stage;
+  /** Knockout only: bracket round (0 = first) and pair index within it. */
+  bracketRound?: number;
+  slot?: number;
+  result?: Result;
+}
+
+export interface Round {
+  index: number;
+  stage: Stage;
+  /** Participant ids (individual formats) or team ids sitting out. */
+  byes: Id[];
+  /** Round clock for time-based scoring. */
+  clock?: { startedAt?: number; elapsedMs: number };
+}
+
+export interface Tournament {
+  id: Id;
+  name: string;
+  /** ISO date, yyyy-mm-dd. */
+  date: string;
+  format: Format;
+  scoring: Scoring;
+  courts: string[];
+  participants: Participant[];
+  teams: Team[];
+  rounds: Round[];
+  matches: Match[];
+  /** groups format only. */
+  groupCount?: number;
+  advancePerGroup?: number;
+  /** Knockout seeding (team ids, null = bye), set when the knockout starts. */
+  bracket?: (Id | null)[];
+  status: "active" | "finished";
+  createdAt: number;
+}
+
+export const isTeamFormat = (format: Format) => format === "teams" || format === "groups";

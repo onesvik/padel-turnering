@@ -1,0 +1,546 @@
+import { type ReactNode, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { deleteTournament, savePlayer, saveTournament, usePlayers, useTournament } from "../data/store";
+import { bracketRoundName, bracketRounds } from "../domain/schedule";
+import { describeScoring } from "../domain/scoring";
+import { individualStandings, teamStandings } from "../domain/standings";
+import {
+  addParticipant,
+  addTeam,
+  champion,
+  currentRound,
+  finish,
+  knockoutStarted,
+  nextRound,
+  nextStep,
+  participant,
+  pauseClock,
+  redrawRound,
+  renameParticipant,
+  renameTeam,
+  reopen,
+  resetClock,
+  roundMatches,
+  setActive,
+  setResult,
+  startClock,
+  startKnockout,
+  substitute,
+  teamName,
+  withdrawTeam,
+} from "../domain/tournament";
+import { type Id, isTeamFormat, type Match, type Round, type Tournament } from "../domain/types";
+import { RoundClock } from "../ui/clock";
+import { CourtCard, ScoreSheet } from "../ui/court";
+import { formatDate, formats } from "../ui/formats";
+import { Button, Icon, IconButton, PageHeader, Section, Segmented, Sheet, TextInput } from "../ui/kit";
+import { Avatar, type Pick, PersonPicker } from "../ui/people";
+import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
+
+type Tab = "matches" | "table" | "people";
+
+export function TournamentView() {
+  const { id } = useParams();
+  const t = useTournament(id);
+  const players = usePlayers() ?? [];
+  const [tab, setTab] = useState<Tab>("matches");
+  const [menu, setMenu] = useState(false);
+
+  if (t === undefined) return null;
+  if (!t) return <PageHeader back title="Not found" />;
+
+  const update = (fn: (t: Tournament) => Tournament) => void saveTournament(fn(t));
+
+  return (
+    <>
+      <PageHeader
+        back
+        kicker={`${formats[t.format].label} · ${describeScoring(t.scoring)}`}
+        title={t.name}
+        actions={<IconButton icon="more" label="Menu" onClick={() => setMenu(true)} />}
+      />
+
+      <div className="mb-5">
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "matches", label: "Matches" },
+            { value: "table", label: "Table" },
+            { value: "people", label: isTeamFormat(t.format) ? "Teams" : "Players" },
+          ]}
+        />
+      </div>
+
+      <Winner t={t} players={players} />
+      {tab === "matches" && <Matches t={t} players={players} update={update} />}
+      {tab === "table" && <Table t={t} players={players} />}
+      {tab === "people" && <People t={t} update={update} />}
+
+      <Menu t={t} open={menu} onClose={() => setMenu(false)} update={update} />
+    </>
+  );
+}
+
+function Winner({ t, players }: { t: Tournament; players: { id: Id; photo?: string }[] }) {
+  if (t.status !== "finished" && !champion(t)) return null;
+  let name: string | undefined;
+  let photo: string | undefined;
+  if (t.format === "groups") {
+    const c = champion(t);
+    name = c && teamName(t, c);
+  } else if (t.format === "teams") {
+    const top = teamStandings(t)[0];
+    name = top?.played ? teamName(t, top.id) : undefined;
+  } else {
+    const top = individualStandings(t)[0];
+    const p = top?.played ? participant(t, top.id) : undefined;
+    name = p?.name;
+    photo = players.find((pl) => pl.id === p?.playerId)?.photo;
+  }
+  if (!name) return null;
+  return (
+    <div className="mb-5 flex items-center gap-4 rounded-3xl bg-ball p-4 text-ball-ink animate-rise">
+      {photo ? <Avatar name={name} photo={photo} size={56} /> : <Icon name="trophy" className="size-10" />}
+      <div className="min-w-0">
+        <div className="text-xs font-bold tracking-[0.2em] uppercase opacity-70">{t.format === "groups" ? "Champions" : "Winner"}</div>
+        <div className="line-clamp-2 font-display text-3xl leading-[0.95] font-extrabold uppercase">{name}</div>
+      </div>
+    </div>
+  );
+}
+
+function roundTitle(t: Tournament, r: Round) {
+  if (r.stage === "knockout" && t.bracket) {
+    const n = t.rounds.filter((x) => x.stage === "knockout" && x.index <= r.index).length - 1;
+    return bracketRoundName(n, bracketRounds(t.bracket));
+  }
+  const n = t.rounds.filter((x) => x.stage === r.stage && x.index <= r.index).length;
+  return r.stage === "group" ? `Group stage · Round ${n}` : `Round ${n}`;
+}
+
+function Matches({
+  t,
+  players,
+  update,
+}: {
+  t: Tournament;
+  players: { id: Id; name: string; photo?: string; createdAt: number }[];
+  update: (fn: (t: Tournament) => Tournament) => void;
+}) {
+  const [scoring, setScoring] = useState<Match>();
+  const cur = currentRound(t);
+  const step = nextStep(t);
+  const open = cur ? roundMatches(t, cur.index).filter((m) => !m.result).length : 0;
+  const curHasScores = cur ? roundMatches(t, cur.index).some((m) => m.result) : true;
+  const finished = t.status === "finished";
+  const walkovers = t.matches.filter((m) => m.round === -1);
+  const byeNames = (r: Round) =>
+    r.byes.map((id) => (isTeamFormat(t.format) ? teamName(t, id) : (participant(t, id)?.name ?? "?"))).join(", ");
+  const earlier = t.rounds.slice(0, -1).reverse();
+  const canScore = !finished;
+
+  return (
+    <>
+      {cur && (
+        <Section
+          title={roundTitle(t, cur)}
+          aside={
+            !curHasScores && !finished && cur.stage !== "knockout" ? (
+              <Button variant="quiet" icon="shuffle" className="px-0 py-0" onClick={() => update((x) => redrawRound(x))}>
+                Redraw
+              </Button>
+            ) : undefined
+          }
+        >
+          {t.scoring.kind === "time" && !finished && (
+            <RoundClock
+              round={cur}
+              minutes={t.scoring.minutes}
+              onStart={() => update((x) => startClock(x, cur.index))}
+              onPause={() => update((x) => pauseClock(x, cur.index))}
+              onReset={() => update((x) => resetClock(x, cur.index))}
+            />
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {roundMatches(t, cur.index)
+              .sort((a, b) => a.court - b.court)
+              .map((m, i) => (
+                <div key={m.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+                  <CourtCard t={t} m={m} players={players} onScore={canScore ? () => setScoring(m) : undefined} />
+                </div>
+              ))}
+          </div>
+          {cur.byes.length > 0 && (
+            <p className="mt-3 text-sm text-mute">
+              <span className="font-semibold text-chalk">{cur.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span>{" "}
+              {byeNames(cur)}
+            </p>
+          )}
+        </Section>
+      )}
+
+      {!finished && (
+        <div className="mb-8">
+          {step === "wait" && (
+            <p className="rounded-2xl bg-glass px-4 py-3 text-center text-sm text-mute ring-1 ring-line">
+              {open} score{open === 1 ? "" : "s"} left in this round
+            </p>
+          )}
+          {step === "round" && (
+            <Button variant="primary" className="w-full py-4 text-base" onClick={() => update((x) => nextRound(x))}>
+              Next round <Icon name="chevron" />
+            </Button>
+          )}
+          {step === "knockout" && (
+            <Button variant="primary" className="w-full py-4 text-base" icon="trophy" onClick={() => update((x) => startKnockout(x))}>
+              Start knockout
+            </Button>
+          )}
+          {step === "done" && (
+            <Button variant="primary" className="w-full py-4 text-base" icon="flag" onClick={() => update(finish)}>
+              Finish tournament
+            </Button>
+          )}
+          {step === "round" && (t.format === "americano" || t.format === "mexicano") && (
+            <Button variant="quiet" className="mt-2 w-full" icon="flag" onClick={() => update(finish)}>
+              Finish here
+            </Button>
+          )}
+        </div>
+      )}
+
+      {walkovers.length > 0 && (
+        <Section title="Walkovers">
+          <div className="space-y-1 text-sm">
+            {walkovers.map((m) => (
+              <div key={m.id} className="rounded-xl bg-court/50 px-3 py-2 ring-1 ring-line">
+                <span className="font-semibold">{teamName(t, m.result?.walkover === "a" ? m.teamA : m.teamB)}</span>
+                <span className="text-mute"> over {teamName(t, m.result?.walkover === "a" ? m.teamB : m.teamA)}</span>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {earlier.length > 0 && (
+        <Section title="Earlier rounds">
+          <div className="space-y-2">
+            {earlier.map((r) => (
+              <details key={r.index} className="group rounded-2xl bg-court/40 ring-1 ring-line">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-semibold">
+                  {roundTitle(t, r)}
+                  <Icon name="chevron" className="size-4 text-mute transition group-open:rotate-90" />
+                </summary>
+                <div className="grid gap-3 px-3 pb-3 sm:grid-cols-2">
+                  {roundMatches(t, r.index).map((m) => (
+                    <CourtCard key={m.id} t={t} m={m} players={players} onScore={canScore ? () => setScoring(m) : undefined} />
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      <ScoreSheet
+        t={t}
+        m={scoring}
+        onClose={() => setScoring(undefined)}
+        onSave={(result) => {
+          if (scoring) update((x) => setResult(x, scoring.id, result));
+          setScoring(undefined);
+        }}
+      />
+    </>
+  );
+}
+
+function Table({ t, players }: { t: Tournament; players: { id: Id; name: string; photo?: string; createdAt: number }[] }) {
+  if (t.format === "americano" || t.format === "mexicano") return <IndividualTable t={t} players={players} />;
+  if (t.format === "teams") return <TeamTable t={t} />;
+  return (
+    <>
+      {knockoutStarted(t) && (
+        <Section title="Knockout">
+          <Bracket t={t} />
+        </Section>
+      )}
+      <Section title="Groups">
+        <div className="space-y-3">
+          {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (
+            <TeamTable key={g} t={t} group={g} cutoff={t.advancePerGroup} />
+          ))}
+        </div>
+      </Section>
+    </>
+  );
+}
+
+type PeopleSheet =
+  | { kind: "add" }
+  | { kind: "rename"; id: Id }
+  | { kind: "renameTeam"; id: Id }
+  | { kind: "sub"; teamId: Id; outId?: Id };
+
+function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => Tournament) => void }) {
+  const players = usePlayers() ?? [];
+  const [sheet, setSheet] = useState<PeopleSheet>();
+  const [draft, setDraft] = useState<Pick[]>([]);
+  const [text, setText] = useState("");
+  const [alsoProfile, setAlsoProfile] = useState(true);
+  const teamMode = isTeamFormat(t.format);
+  const finished = t.status === "finished";
+  const inTournament = new Set(t.participants.filter((p) => p.active && p.playerId).map((p) => p.playerId as Id));
+  const photo = (pid: Id) => players.find((pl) => pl.id === participant(t, pid)?.playerId)?.photo;
+  const close = () => {
+    setSheet(undefined);
+    setDraft([]);
+  };
+
+  const row = (pid: Id, actions: ReactNode, dim?: boolean) => {
+    const p = participant(t, pid);
+    return (
+      <div key={pid} className="flex items-center gap-3 py-2">
+        <Avatar name={p?.name ?? "?"} photo={photo(pid)} size={36} dim={dim} />
+        <div className={`min-w-0 flex-1 ${dim ? "opacity-50" : ""}`}>
+          <div className="truncate font-semibold">{p?.name}</div>
+          <div className="text-xs text-mute">{p?.playerId ? "Saved player" : "Guest"}</div>
+        </div>
+        {actions}
+      </div>
+    );
+  };
+
+  const renameTarget = sheet?.kind === "rename" ? participant(t, sheet.id) : undefined;
+
+  return (
+    <>
+      {!teamMode && (
+        <Section title={`${t.participants.filter((p) => p.active).length} playing`}>
+          <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">
+            {t.participants.map((p) =>
+              row(
+                p.id,
+                !finished && (
+                  <div className="flex gap-1">
+                    <IconButton
+                      icon="edit"
+                      label={`Rename ${p.name}`}
+                      onClick={() => {
+                        setText(p.name);
+                        setSheet({ kind: "rename", id: p.id });
+                      }}
+                    />
+                    <Button variant={p.active ? "ghost" : "primary"} className="px-3 py-2" onClick={() => update((x) => setActive(x, p.id, !p.active))}>
+                      {p.active ? "Remove" : "Bring back"}
+                    </Button>
+                  </div>
+                ),
+                !p.active,
+              ),
+            )}
+          </div>
+          <p className="mt-2 text-xs text-mute">
+            Removed players keep their results and aren't drawn again. Changes apply from the next round; use Redraw on the
+            Matches tab to apply them now if no scores are in yet.
+          </p>
+        </Section>
+      )}
+
+      {teamMode && (
+        <Section title={`${t.teams.filter((tm) => !tm.withdrawn).length} teams`}>
+          <div className="space-y-3">
+            {t.teams.map((tm, ti) => (
+              <div key={tm.id} className={`rounded-2xl bg-court/60 px-4 pt-3 pb-1 ring-1 ring-line ${tm.withdrawn ? "opacity-50" : ""}`}>
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1 font-display text-xl font-extrabold uppercase">
+                    {tm.name || `Team ${ti + 1}`}
+                    {tm.group !== undefined && <span className="ml-2 text-sm text-mute">Group {String.fromCharCode(65 + tm.group)}</span>}
+                  </div>
+                  {!finished && !tm.withdrawn && (
+                    <>
+                      <IconButton
+                        icon="edit"
+                        label="Rename team"
+                        onClick={() => {
+                          setText(tm.name ?? "");
+                          setSheet({ kind: "renameTeam", id: tm.id });
+                        }}
+                      />
+                      <Button
+                        variant="danger"
+                        className="px-3 py-2"
+                        onClick={() => {
+                          if (confirm(`Withdraw ${teamName(t, tm.id)}? Their unplayed matches go to the opponents as walkovers.`))
+                            update((x) => withdrawTeam(x, tm.id));
+                        }}
+                      >
+                        Withdraw
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <div className="divide-y divide-line">
+                  {tm.memberIds.map((pid) =>
+                    row(
+                      pid,
+                      !finished && !tm.withdrawn && (
+                        <div className="flex gap-1">
+                          <IconButton
+                            icon="edit"
+                            label="Rename"
+                            onClick={() => {
+                              setText(participant(t, pid)?.name ?? "");
+                              setSheet({ kind: "rename", id: pid });
+                            }}
+                          />
+                          <IconButton icon="swap" label="Substitute" onClick={() => setSheet({ kind: "sub", teamId: tm.id, outId: pid })} />
+                        </div>
+                      ),
+                    ),
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {!finished && (!teamMode || !knockoutStarted(t)) && (
+        <Button className="w-full py-3.5" icon="plus" onClick={() => setSheet({ kind: "add" })}>
+          {teamMode ? "Add team" : "Add player"}
+        </Button>
+      )}
+
+      <Sheet open={sheet?.kind === "add"} onClose={close} title={teamMode ? "Add team" : "Add player"}>
+        {teamMode && draft.length > 0 && (
+          <div className="mb-3 flex items-center gap-2 rounded-xl bg-glass p-2 ring-1 ring-line">
+            <Avatar name={draft[0]!.name} size={28} />
+            <span className="font-semibold">{draft[0]!.name}</span>
+            <span className="text-mute">& …</span>
+          </div>
+        )}
+        <PersonPicker
+          autoFocus
+          players={players}
+          exclude={new Set([...inTournament, ...draft.flatMap((d) => (d.playerId ? [d.playerId] : []))])}
+          onPick={(p) => {
+            if (!teamMode) {
+              update((x) => addParticipant(x, p));
+              close();
+            } else if (draft.length === 0) setDraft([p]);
+            else {
+              update((x) => addTeam(x, [draft[0]!, p]));
+              close();
+            }
+          }}
+        />
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "sub"} onClose={close} title="Substitute">
+        {sheet?.kind === "sub" && sheet.outId && (
+          <p className="mb-3 text-sm text-mute">
+            Who comes in for <span className="font-semibold text-chalk">{participant(t, sheet.outId)?.name}</span>? Played matches
+            stay with the original player.
+          </p>
+        )}
+        <PersonPicker
+          autoFocus
+          players={players}
+          exclude={inTournament}
+          onPick={(p) => {
+            if (sheet?.kind === "sub" && sheet.outId) update((x) => substitute(x, sheet.teamId, sheet.outId!, p));
+            close();
+          }}
+        />
+      </Sheet>
+
+      <Sheet open={sheet?.kind === "rename" || sheet?.kind === "renameTeam"} onClose={close} title="Rename">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = text.trim();
+            if (sheet?.kind === "renameTeam") update((x) => renameTeam(x, sheet.id, name));
+            if (sheet?.kind === "rename" && name) {
+              update((x) => renameParticipant(x, sheet.id, name));
+              const saved = players.find((pl) => pl.id === renameTarget?.playerId);
+              if (saved && alsoProfile) void savePlayer({ ...saved, name });
+            }
+            close();
+          }}
+        >
+          <TextInput
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={sheet?.kind === "renameTeam" ? "Team name (empty = player names)" : "Name"}
+          />
+          {renameTarget?.playerId && (
+            <label className="mt-3 flex items-center gap-2 text-sm text-mute">
+              <input type="checkbox" checked={alsoProfile} onChange={(e) => setAlsoProfile(e.target.checked)} className="size-4 accent-ball" />
+              Also rename the saved profile
+            </label>
+          )}
+          <Button type="submit" variant="primary" className="mt-4 w-full py-3.5">
+            Save
+          </Button>
+        </form>
+      </Sheet>
+    </>
+  );
+}
+
+function Menu({
+  t,
+  open,
+  onClose,
+  update,
+}: {
+  t: Tournament;
+  open: boolean;
+  onClose: () => void;
+  update: (fn: (t: Tournament) => Tournament) => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <Sheet open={open} onClose={onClose} title={t.name}>
+      <p className="mb-4 text-sm text-mute">
+        {formatDate(t.date)} · {t.courts.join(", ")}
+      </p>
+      <div className="grid gap-2">
+        {t.status === "active" ? (
+          <Button
+            icon="flag"
+            onClick={() => {
+              update(finish);
+              onClose();
+            }}
+          >
+            Finish tournament
+          </Button>
+        ) : (
+          <Button
+            icon="play"
+            onClick={() => {
+              update(reopen);
+              onClose();
+            }}
+          >
+            Reopen to keep playing
+          </Button>
+        )}
+        <Button
+          variant="danger"
+          icon="trash"
+          onClick={() => {
+            if (!confirm(`Delete "${t.name}"? Its results disappear from everyone's stats. This can't be undone.`)) return;
+            void deleteTournament(t.id).then(() => navigate("/", { replace: true }));
+          }}
+        >
+          Delete tournament
+        </Button>
+      </div>
+    </Sheet>
+  );
+}

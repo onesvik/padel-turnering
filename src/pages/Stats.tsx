@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { usePlayers, useTournaments } from "../data/store";
+import { headToHead, playerStats, winRate } from "../domain/stats";
+import type { Id } from "../domain/types";
+import { Card, Empty, PageHeader, pct, plural, Section, Segmented } from "../ui/kit";
+import { Avatar } from "../ui/people";
+
+type Sort = "rate" | "matches" | "titles" | "avg";
+
+export function Stats() {
+  const players = usePlayers() ?? [];
+  const tournaments = useTournaments() ?? [];
+  const [sort, setSort] = useState<Sort>("rate");
+  const [a, setA] = useState<Id>("");
+  const [b, setB] = useState<Id>("");
+
+  const rows = players
+    .map((p) => ({ p, s: playerStats(p.id, tournaments) }))
+    .filter((r) => r.s.matches > 0)
+    .map((r) => ({ ...r, rate: winRate(r.s), avg: r.s.pointsFor / r.s.matches }));
+  // Win rate is noisy for a handful of matches; those players go below the rest.
+  const minMatches = 5;
+  const value = (r: (typeof rows)[number]) =>
+    sort === "rate" ? r.rate : sort === "matches" ? r.s.matches : sort === "titles" ? r.s.titles : r.avg;
+  rows.sort(
+    (x, y) =>
+      (sort === "rate" || sort === "avg" ? Number(y.s.matches >= minMatches) - Number(x.s.matches >= minMatches) : 0) ||
+      value(y) - value(x) ||
+      y.s.matches - x.s.matches,
+  );
+
+  const ranked = sort === "rate" || sort === "avg";
+  const fadeFew = ranked && rows.some((r) => r.s.matches >= minMatches);
+  const h = a && b && a !== b ? headToHead(a, b, tournaments) : undefined;
+  const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? "";
+
+  return (
+    <>
+      <PageHeader kicker="All time" title="Stats" />
+      {rows.length === 0 ? (
+        <Empty icon="chart" title="Nothing to show yet">
+          Play a tournament with saved players and their numbers land here.
+        </Empty>
+      ) : (
+        <>
+          <Section title="Leaderboard">
+            <div className="mb-3">
+              <Segmented<Sort>
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "rate", label: "Win %" },
+                  { value: "avg", label: "Pts/match" },
+                  { value: "matches", label: "Matches" },
+                  { value: "titles", label: "Titles" },
+                ]}
+              />
+            </div>
+            <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">
+              {rows.map((r, i) => (
+                <Link key={r.p.id} to={`/players/${r.p.id}`} className={`flex items-center gap-3 py-2.5 ${fadeFew && r.s.matches < minMatches ? "opacity-60" : ""}`}>
+                  <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{i + 1}</span>
+                  <Avatar name={r.p.name} photo={r.p.photo} size={36} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{r.p.name}</span>
+                    <span className="block text-xs text-mute tabular">
+                      {plural(r.s.matches, "match", "matches")} · {plural(r.s.tournaments, "event")}
+                      {r.s.titles ? ` · ${plural(r.s.titles, "title")}` : ""}
+                    </span>
+                  </span>
+                  <span className="font-display text-2xl font-extrabold text-ball tabular">
+                    {sort === "rate" ? pct(r.rate) : sort === "avg" ? r.avg.toFixed(1) : value(r)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            {fadeFew && (
+              <p className="mt-2 text-xs text-mute">Players with fewer than {minMatches} matches are listed below the rest.</p>
+            )}
+          </Section>
+
+          <Section title="Head to head">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              {[
+                { v: a, set: setA },
+                null,
+                { v: b, set: setB },
+              ].map((sel, i) =>
+                sel ? (
+                  <select
+                    key={i}
+                    value={sel.v}
+                    onChange={(e) => sel.set(e.target.value)}
+                    className="w-full rounded-xl bg-night/60 px-3 py-3 text-chalk ring-1 ring-line outline-none focus:ring-2 focus:ring-ball"
+                  >
+                    <option value="">Pick player</option>
+                    {rows.map((r) => (
+                      <option key={r.p.id} value={r.p.id}>
+                        {r.p.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span key={i} className="font-display text-xl font-extrabold text-mute">
+                    VS
+                  </span>
+                ),
+              )}
+            </div>
+            {h && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Card className="p-4">
+                  <div className="text-[10px] font-bold tracking-widest text-mute uppercase">Against each other</div>
+                  {h.against.matches ? (
+                    <>
+                      <div className="mt-1 font-display text-4xl font-extrabold tabular">
+                        {h.against.aWon}
+                        <span className="text-mute">–</span>
+                        {h.against.bWon}
+                      </div>
+                      <div className="text-xs text-mute">
+                        {h.against.aWon === h.against.bWon
+                          ? "Level"
+                          : `${nameOf(h.against.aWon > h.against.bWon ? a : b)} leads`}
+                        {h.against.drawn ? ` · ${h.against.drawn} drawn` : ""}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="mt-2 text-sm text-mute">Never met</div>
+                  )}
+                </Card>
+                <Card className="p-4">
+                  <div className="text-[10px] font-bold tracking-widest text-mute uppercase">As partners</div>
+                  {h.together.matches ? (
+                    <>
+                      <div className="mt-1 font-display text-4xl font-extrabold text-ball tabular">{pct(h.together.won / h.together.matches)}</div>
+                      <div className="text-xs text-mute">
+                        {h.together.won} of {h.together.matches} won
+                      </div>
+                    </>
+                  ) : (
+                    <div className="mt-2 text-sm text-mute">Never partnered</div>
+                  )}
+                </Card>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+    </>
+  );
+}

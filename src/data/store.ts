@@ -1,0 +1,62 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import type { Id, Player, Tournament } from "../domain/types";
+import { db } from "./db";
+
+export const usePlayers = () =>
+  useLiveQuery(() => db.players.toArray().then((ps) => ps.sort((a, b) => a.name.localeCompare(b.name))), []);
+
+export const usePlayer = (id: Id | undefined) => useLiveQuery(() => (id ? db.players.get(id) : undefined), [id]);
+
+export const useTournaments = () =>
+  useLiveQuery(
+    () =>
+      db.tournaments
+        .toArray()
+        .then((ts) => ts.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)),
+    [],
+  );
+
+export const useTournament = (id: Id | undefined) =>
+  useLiveQuery(() => (id ? db.tournaments.get(id) : undefined), [id]);
+
+export const savePlayer = (p: Player) => db.players.put(p);
+export const deletePlayer = (id: Id) => db.players.delete(id);
+export const saveTournament = (t: Tournament) => db.tournaments.put(t);
+export const deleteTournament = (id: Id) => db.tournaments.delete(id);
+
+export async function getSetting<T>(key: string): Promise<T | undefined> {
+  return (await db.settings.get(key))?.value as T | undefined;
+}
+export const setSetting = (key: string, value: unknown) => db.settings.put({ key, value });
+
+interface Backup {
+  app: "padel";
+  version: 1;
+  exportedAt: string;
+  players: Player[];
+  tournaments: Tournament[];
+}
+
+export async function exportBackup(): Promise<Blob> {
+  const backup: Backup = {
+    app: "padel",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    players: await db.players.toArray(),
+    tournaments: await db.tournaments.toArray(),
+  };
+  return new Blob([JSON.stringify(backup)], { type: "application/json" });
+}
+
+/** Merges a backup in; records with the same id are replaced. */
+export async function importBackup(file: File): Promise<{ players: number; tournaments: number }> {
+  const data = JSON.parse(await file.text()) as Partial<Backup>;
+  if (data.app !== "padel" || !Array.isArray(data.players) || !Array.isArray(data.tournaments)) {
+    throw new Error("This isn't a Padel Night backup file");
+  }
+  await db.transaction("rw", db.players, db.tournaments, async () => {
+    await db.players.bulkPut(data.players ?? []);
+    await db.tournaments.bulkPut(data.tournaments ?? []);
+  });
+  return { players: data.players.length, tournaments: data.tournaments.length };
+}
