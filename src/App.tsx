@@ -35,7 +35,7 @@ export function App() {
         </Routes>
       </main>
       {showTabs && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-night/85 backdrop-blur-lg pb-safe">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-fence/85 backdrop-blur-lg pb-safe">
           <div className="mx-auto flex max-w-2xl">
             {tabs.map((t) => (
               <NavLink

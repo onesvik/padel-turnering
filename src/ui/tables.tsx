@@ -94,7 +94,7 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
                   </span>
                 ))
               )}
-              {tm?.withdrawn && <span className="text-xs font-bold text-clay uppercase">withdrew</span>}
+              {tm?.withdrawn && <span className="text-xs font-bold text-loss uppercase">withdrew</span>}
             </span>
             <span className="text-right text-mute">{l.played}</span>
             <span className="text-right font-display text-xl font-extrabold text-ball">{l.won}</span>

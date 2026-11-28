@@ -95,7 +95,7 @@ export function IconButton({
 export function TextInput({ label, className = "", ...rest }: InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
   const input = (
     <input
-      className={`w-full rounded-xl bg-night/60 px-3.5 py-3 text-base text-chalk ring-1 ring-line outline-none placeholder:text-mute/60 focus:ring-2 focus:ring-ball ${className}`}
+      className={`w-full rounded-xl bg-fence/60 px-3.5 py-3 text-base text-chalk ring-1 ring-line outline-none placeholder:text-mute/60 focus:ring-2 focus:ring-ball ${className}`}
       {...rest}
     />
   );
@@ -118,14 +118,14 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex rounded-xl bg-night/60 p-1 ring-1 ring-line">
+    <div className="flex rounded-xl bg-fence/60 p-1 ring-1 ring-line">
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-            o.value === value ? "bg-chalk text-night" : "text-mute hover:text-chalk"
+            o.value === value ? "bg-chalk text-fence" : "text-mute hover:text-chalk"
           }`}
         >
           {o.label}
@@ -151,7 +151,7 @@ export function Stepper({
   suffix?: string;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl bg-night/60 p-1 ring-1 ring-line">
+    <div className="inline-flex items-center gap-1 rounded-xl bg-fence/60 p-1 ring-1 ring-line">
       <IconButton icon="minus" label="Less" className="size-9" disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} />
       <span className="min-w-12 text-center font-display text-2xl font-extrabold tabular">
         {value}
@@ -186,7 +186,7 @@ export function Sheet({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-court p-0 text-chalk ring-1 ring-line backdrop:bg-night/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:rounded-3xl"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-court p-0 text-chalk ring-1 ring-line backdrop:bg-fence/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:rounded-3xl"
     >
       {open && (
         <div className="p-5 pb-safe">
@@ -204,7 +204,7 @@ export function Sheet({
 export function PageHeader({ title, back, actions, kicker }: { title: ReactNode; back?: boolean; actions?: ReactNode; kicker?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-0 z-20 -mx-4 mb-4 bg-night/80 px-4 pt-safe backdrop-blur-md">
+    <header className="sticky top-0 z-20 -mx-4 mb-4 bg-fence/80 px-4 pt-safe backdrop-blur-md">
       <div className="flex min-h-16 items-center gap-2">
         {back && <IconButton icon="back" label="Back" className="-ml-2" onClick={() => navigate(-1)} />}
         <div className="min-w-0 flex-1">

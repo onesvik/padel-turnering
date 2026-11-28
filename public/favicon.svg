@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0a2440"/>
-  <rect x="136" y="96" width="240" height="320" rx="10" fill="none" stroke="#f4f7f2" stroke-width="14"/>
-  <line x1="136" y1="256" x2="376" y2="256" stroke="#f4f7f2" stroke-width="14"/>
-  <line x1="256" y1="168" x2="256" y2="344" stroke="#f4f7f2" stroke-width="10" opacity=".6"/>
-  <circle cx="330" cy="150" r="44" fill="#d7ff3d"/>
-  <path d="M296 128 q34 22 68 0" fill="none" stroke="#0a2440" stroke-width="7" opacity=".5"/>
+  <rect width="512" height="512" rx="112" fill="#111315"/>
+  <rect x="136" y="96" width="240" height="320" rx="10" fill="#1d5aa3" stroke="#f7f9fb" stroke-width="14"/>
+  <line x1="136" y1="256" x2="376" y2="256" stroke="#f7f9fb" stroke-width="14"/>
+  <line x1="256" y1="168" x2="256" y2="344" stroke="#f7f9fb" stroke-width="10"/>
+  <line x1="136" y1="168" x2="376" y2="168" stroke="#f7f9fb" stroke-width="8"/>
+  <line x1="136" y1="344" x2="376" y2="344" stroke="#f7f9fb" stroke-width="8"/>
+  <circle cx="338" cy="140" r="46" fill="#d7ff3d" stroke="#111315" stroke-width="8"/>
+  <path d="M302 118 q36 24 72 0" fill="none" stroke="#111315" stroke-width="7" opacity=".45"/>
 </svg>
