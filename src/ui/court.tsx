@@ -45,7 +45,7 @@ export function CourtCard({
         </div>
         <div
           className={`min-w-11 text-right font-display text-4xl leading-none font-extrabold tabular ${
-            won ? "text-ball" : score === undefined ? "text-mute/40" : ""
+            won ? "text-ball" : score === undefined ? "text-chalk/40" : ""
           }`}
         >
           {score ?? "–"}
@@ -59,7 +59,7 @@ export function CourtCard({
       type="button"
       onClick={onScore}
       disabled={!onScore}
-      className="group relative block w-full overflow-hidden rounded-2xl bg-court-2 text-left ring-1 ring-line transition enabled:hover:ring-ball/50 enabled:active:scale-[0.99]"
+      className="group relative block w-full overflow-hidden rounded-2xl bg-court text-left text-chalk ring-1 ring-chalk/15 transition enabled:hover:ring-ball/60 enabled:active:scale-[0.99]"
     >
       {/* court lines: service lines and centre line */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -71,7 +71,7 @@ export function CourtCard({
         {half("a")}
         <div className="relative flex items-center px-4">
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
-          <span className="mx-3 rounded-full bg-fence px-2.5 py-0.5 text-[11px] font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-line">
+          <span className="mx-3 rounded-full bg-fence px-2.5 py-0.5 text-[11px] font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15">
             {courtName}
           </span>
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
@@ -79,12 +79,12 @@ export function CourtCard({
         {half("b")}
       </div>
       {m.result?.sets && m.result.sets.length > 1 && (
-        <div className="relative border-t border-line px-4 py-1.5 text-right text-xs font-semibold text-mute tabular">
+        <div className="relative border-t border-chalk/15 px-4 py-1.5 text-right text-xs font-semibold text-chalk/70 tabular">
           {formatResult(m.result)}
         </div>
       )}
       {onScore && !m.result && (
-        <div className="relative border-t border-line bg-fence/30 py-1.5 text-center text-xs font-bold tracking-widest text-ball uppercase">
+        <div className="relative border-t border-chalk/15 bg-fence/30 py-1.5 text-center text-xs font-bold tracking-widest text-ball uppercase">
           Tap to enter score
         </div>
       )}
@@ -201,7 +201,7 @@ function PointsInput({
     return (
       <div className="space-y-3">
         {(["a", "b"] as const).map((s) => (
-          <div key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-fence/40 p-3 ring-1 ring-line">
+          <div key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-page/40 p-3 ring-1 ring-line">
             <span className="min-w-0 truncate font-semibold">{names(s)}</span>
             <Stepper value={s === "a" ? a : b} onChange={s === "a" ? setA : setB} max={199} />
           </div>
@@ -220,10 +220,10 @@ function PointsInput({
             key={s}
             type="button"
             onClick={() => setSide(s)}
-            className={`rounded-2xl p-3 text-left ring-1 transition ${s === side ? "bg-ball/12 ring-2 ring-ball" : "bg-fence/40 ring-line"}`}
+            className={`rounded-2xl p-3 text-left ring-1 transition ${s === side ? "bg-accent/12 ring-2 ring-accent" : "bg-page/40 ring-line"}`}
           >
             <div className="truncate text-sm font-semibold">{names(s)}</div>
-            <div className={`font-display text-5xl leading-none font-extrabold tabular ${s === side ? "text-ball" : ""}`}>
+            <div className={`font-display text-5xl leading-none font-extrabold tabular ${s === side ? "text-accent" : ""}`}>
               {s === "a" ? a : b}
             </div>
           </button>
@@ -239,7 +239,7 @@ function PointsInput({
             type="button"
             onClick={() => pick(n)}
             className={`rounded-lg py-2.5 font-display text-xl font-extrabold tabular ring-1 transition ${
-              n === value ? "bg-ball text-ball-ink ring-ball" : "bg-glass ring-line hover:bg-white/10"
+              n === value ? "bg-ball text-ball-ink ring-ball" : "bg-glass ring-line hover:bg-ink/10"
             }`}
           >
             {n}
@@ -273,7 +273,7 @@ function SetsInput({
         ))}
       </div>
       {sets.map((set, i) => (
-        <div key={i} className="rounded-2xl bg-fence/40 p-2 ring-1 ring-line">
+        <div key={i} className="rounded-2xl bg-page/40 p-2 ring-1 ring-line">
           <div className="mb-1.5 text-center text-[11px] font-bold tracking-widest text-mute uppercase">Set {i + 1}</div>
           <div className="grid grid-cols-2 gap-2 [&>*]:w-full [&>*]:justify-between">
             <Stepper value={set[0]} onChange={(v) => update(i, 0, v)} max={scoring.gamesPerSet + 1} />

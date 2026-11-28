@@ -49,9 +49,9 @@ type Variant = "primary" | "ghost" | "danger" | "quiet";
 
 const variants: Record<Variant, string> = {
   primary: "bg-ball text-ball-ink hover:brightness-105 active:brightness-95 shadow-[0_6px_24px_-8px_rgb(215_255_61/0.6)]",
-  ghost: "bg-glass text-chalk ring-1 ring-line hover:bg-white/10",
+  ghost: "bg-glass text-ink ring-1 ring-line hover:bg-ink/10",
   danger: "bg-loss/15 text-loss ring-1 ring-loss/30 hover:bg-loss/25",
-  quiet: "text-mute hover:text-chalk",
+  quiet: "text-mute hover:text-ink",
 };
 
 export function Button({
@@ -84,7 +84,7 @@ export function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      className={`grid size-10 place-items-center rounded-full text-chalk transition hover:bg-white/10 ${className}`}
+      className={`grid size-10 place-items-center rounded-full text-ink transition hover:bg-ink/10 ${className}`}
       {...rest}
     >
       <Icon name={icon} />
@@ -95,7 +95,7 @@ export function IconButton({
 export function TextInput({ label, className = "", ...rest }: InputHTMLAttributes<HTMLInputElement> & { label?: string }) {
   const input = (
     <input
-      className={`w-full rounded-xl bg-fence/60 px-3.5 py-3 text-base text-chalk ring-1 ring-line outline-none placeholder:text-mute/60 focus:ring-2 focus:ring-ball ${className}`}
+      className={`w-full rounded-xl bg-page/60 px-3.5 py-3 text-base text-ink ring-1 ring-line outline-none placeholder:text-mute/60 focus:ring-2 focus:ring-accent ${className}`}
       {...rest}
     />
   );
@@ -118,14 +118,14 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex rounded-xl bg-fence/60 p-1 ring-1 ring-line">
+    <div className="flex rounded-xl bg-page/60 p-1 ring-1 ring-line">
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
           className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-            o.value === value ? "bg-chalk text-fence" : "text-mute hover:text-chalk"
+            o.value === value ? "bg-ink text-page" : "text-mute hover:text-ink"
           }`}
         >
           {o.label}
@@ -151,7 +151,7 @@ export function Stepper({
   suffix?: string;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-xl bg-fence/60 p-1 ring-1 ring-line">
+    <div className="inline-flex items-center gap-1 rounded-xl bg-page/60 p-1 ring-1 ring-line">
       <IconButton icon="minus" label="Less" className="size-9" disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} />
       <span className="min-w-12 text-center font-display text-2xl font-extrabold tabular">
         {value}
@@ -186,7 +186,7 @@ export function Sheet({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-court p-0 text-chalk ring-1 ring-line backdrop:bg-fence/70 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:rounded-3xl"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-surface p-0 text-ink ring-1 ring-line backdrop:bg-fence/50 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-lg sm:rounded-3xl"
     >
       {open && (
         <div className="p-5 pb-safe">
@@ -204,11 +204,11 @@ export function Sheet({
 export function PageHeader({ title, back, actions, kicker }: { title: ReactNode; back?: boolean; actions?: ReactNode; kicker?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-0 z-20 -mx-4 mb-4 bg-fence/80 px-4 pt-safe backdrop-blur-md">
+    <header className="sticky top-0 z-20 -mx-4 mb-4 bg-page/80 px-4 pt-safe backdrop-blur-md">
       <div className="flex min-h-16 items-center gap-2">
         {back && <IconButton icon="back" label="Back" className="-ml-2" onClick={() => navigate(-1)} />}
         <div className="min-w-0 flex-1">
-          {kicker && <div className="truncate text-xs font-semibold tracking-widest text-ball uppercase">{kicker}</div>}
+          {kicker && <div className="truncate text-xs font-semibold tracking-widest text-accent uppercase">{kicker}</div>}
           <h1 className="truncate font-display text-3xl leading-none font-extrabold tracking-wide uppercase">{title}</h1>
         </div>
         {actions}
@@ -230,13 +230,13 @@ export function Section({ title, aside, children }: { title: ReactNode; aside?: 
 }
 
 export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-2xl bg-court/80 ring-1 ring-line ${className}`}>{children}</div>;
+  return <div className={`rounded-2xl bg-surface/80 ring-1 ring-line ${className}`}>{children}</div>;
 }
 
 export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 grid size-16 place-items-center rounded-full bg-glass text-ball ring-1 ring-line">
+      <div className="mb-4 grid size-16 place-items-center rounded-full bg-glass text-accent ring-1 ring-line">
         <Icon name={icon} className="size-8" />
       </div>
       <p className="font-display text-2xl font-extrabold uppercase">{title}</p>

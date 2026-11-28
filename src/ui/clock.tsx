@@ -76,13 +76,13 @@ export function RoundClock({
   const progress = 1 - left / total;
 
   return (
-    <div className={`relative mb-4 overflow-hidden rounded-2xl ring-1 ${over ? "bg-chalk ring-chalk" : "bg-court ring-line"}`}>
-      <div className="absolute inset-y-0 left-0 bg-ball/10 transition-[width]" style={{ width: `${progress * 100}%` }} />
+    <div className={`relative mb-4 overflow-hidden rounded-2xl ring-1 ${over ? "bg-ball ring-ball" : "bg-surface ring-line"}`}>
+      <div className="absolute inset-y-0 left-0 bg-accent/10 transition-[width]" style={{ width: `${progress * 100}%` }} />
       <div className="relative flex items-center gap-3 px-4 py-3">
-        <div className={`flex-1 font-display text-6xl leading-none font-extrabold tabular ${over ? "text-fence" : running ? "text-ball" : ""}`}>
+        <div className={`flex-1 font-display text-6xl leading-none font-extrabold tabular ${over ? "text-ball-ink" : running ? "text-accent" : ""}`}>
           {over ? "TIME" : `${mm}:${ss.toString().padStart(2, "0")}`}
         </div>
-        <IconButton icon="reset" label="Reset clock" onClick={onReset} className={over ? "text-fence! hover:bg-fence/10" : ""} />
+        <IconButton icon="reset" label="Reset clock" onClick={onReset} className={over ? "text-ball-ink! hover:bg-ball-ink/10" : ""} />
         <button
           type="button"
           onClick={running ? onPause : onStart}

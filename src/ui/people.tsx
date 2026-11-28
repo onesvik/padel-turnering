@@ -5,7 +5,7 @@ import type { Id, Player } from "../domain/types";
 import { Icon, TextInput } from "./kit";
 
 /** Tints of the court palette: ball, line white and court blues. */
-const tones = ["#d7ff3d", "#f7f9fb", "#8fbcf0", "#e8fb9c", "#c9dcf5", "#5f9be0"];
+const tones = ["#d7ff3d", "#dce7f3", "#8fbcf0", "#e8fb9c", "#c9dcf5", "#5f9be0"];
 
 function tone(name: string) {
   let h = 0;
@@ -24,7 +24,7 @@ export const initials = (name: string) =>
 export function Avatar({ name, photo, size = 40, dim }: { name: string; photo?: string; size?: number; dim?: boolean }) {
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-2 ring-fence ${dim ? "opacity-40 grayscale" : ""}`}
+      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-2 ring-page ${dim ? "opacity-40 grayscale" : ""}`}
       style={{ width: size, height: size, background: photo ? undefined : tone(name) }}
     >
       {photo ? (
@@ -108,7 +108,7 @@ export function PersonPicker({
           <button
             type="button"
             onClick={() => void saveNew()}
-            className="rounded-xl bg-ball/15 px-3 py-2.5 text-left text-sm font-semibold text-ball ring-1 ring-ball/30"
+            className="rounded-xl bg-accent/15 px-3 py-2.5 text-left text-sm font-semibold text-accent ring-1 ring-accent/30"
           >
             <span className="block text-[11px] tracking-wider uppercase opacity-80">Save player</span>
             <span className="block truncate">{name}</span>
@@ -130,7 +130,7 @@ export function PersonPicker({
               key={p.id}
               type="button"
               onClick={() => pick({ playerId: p.id, name: p.name })}
-              className="flex items-center gap-2 rounded-full bg-glass py-1 pr-3.5 pl-1 text-sm font-semibold ring-1 ring-line transition hover:bg-white/10"
+              className="flex items-center gap-2 rounded-full bg-glass py-1 pr-3.5 pl-1 text-sm font-semibold ring-1 ring-line transition hover:bg-ink/10"
             >
               <Avatar name={p.name} photo={p.photo} size={30} />
               {p.name}

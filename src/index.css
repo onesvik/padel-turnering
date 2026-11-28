@@ -7,16 +7,21 @@
   --font-sans: "Instrument Sans Variable", ui-sans-serif, sans-serif;
   --font-display: "Big Shoulders Display", "Instrument Sans Variable", sans-serif;
 
-  /* The court: black fence, blue playing surface, white lines, the ball. */
+  /* Fixed court colours: black fence, blue playing surface, white lines, the ball. */
   --color-fence: #111315;
-  --color-court: #174a87;
-  --color-court-2: #1d5aa3;
-  --color-glass: rgb(255 255 255 / 0.07);
-  --color-line: rgb(255 255 255 / 0.18);
+  --color-court: #1d5aa3;
   --color-chalk: #f7f9fb;
-  --color-mute: #b4c8e0;
   --color-ball: #d7ff3d;
   --color-ball-ink: #1c2600;
+  /* Roles; dark values here, light values below. */
+  --color-page: #111315;
+  --color-surface: #174a87;
+  --color-ink: #f7f9fb;
+  --color-mute: #b4c8e0;
+  --color-line: rgb(255 255 255 / 0.18);
+  --color-glass: rgb(255 255 255 / 0.07);
+  /* Accent text, rings and chart marks. Ball yellow is unreadable on white, so it turns court blue in light mode. */
+  --color-accent: #d7ff3d;
   /* Errors and destructive actions only. */
   --color-loss: #ff8f8f;
 
@@ -29,19 +34,41 @@
   }
 }
 
+/* Light mode: white lines as the page, court blue as the accent. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-page: #f7f9fb;
+    --color-surface: #ffffff;
+    --color-ink: #111315;
+    --color-mute: #4f5d6e;
+    --color-line: rgb(17 19 21 / 0.13);
+    --color-glass: rgb(17 19 21 / 0.04);
+    --color-accent: #1d5aa3;
+    --color-loss: #c62828;
+    --mesh: rgb(17 19 21 / 0.04);
+    --glow-a: rgb(29 90 163 / 0.08);
+    --glow-b: rgb(29 90 163 / 0.1);
+  }
+}
+
 @layer base {
+  :root {
+    --mesh: rgb(255 255 255 / 0.035);
+    --glow-a: rgb(215 255 61 / 0.07);
+    --glow-b: rgb(29 90 163 / 0.45);
+  }
   html {
-    background: var(--color-fence);
-    color-scheme: dark;
+    background: var(--color-page);
+    color-scheme: light dark;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply font-sans text-chalk antialiased;
+    @apply font-sans text-ink antialiased;
     min-height: 100dvh;
     background:
-      radial-gradient(120% 60% at 100% 0%, rgb(215 255 61 / 0.07), transparent 55%),
-      radial-gradient(90% 55% at 0% 100%, rgb(29 90 163 / 0.45), transparent 60%),
-      var(--color-fence);
+      radial-gradient(120% 60% at 100% 0%, var(--glow-a), transparent 55%),
+      radial-gradient(90% 55% at 0% 100%, var(--glow-b), transparent 60%),
+      var(--color-page);
     background-attachment: fixed;
   }
   /* Faint fence mesh behind everything. */
@@ -51,8 +78,8 @@
     inset: 0;
     pointer-events: none;
     background-image:
-      repeating-linear-gradient(45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 22px),
-      repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 22px);
+      repeating-linear-gradient(45deg, var(--mesh) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(-45deg, var(--mesh) 0 1px, transparent 1px 22px);
     mask-image: linear-gradient(to bottom, black, transparent 75%);
   }
   button {

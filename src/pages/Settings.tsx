@@ -37,7 +37,7 @@ export function Settings() {
               Ask the browser to keep the data
             </Button>
           )}
-          {persisted && <p className="mt-2 text-ball">The browser has agreed to keep this data.</p>}
+          {persisted && <p className="mt-2 text-accent">The browser has agreed to keep this data.</p>}
         </Card>
       </Section>
 

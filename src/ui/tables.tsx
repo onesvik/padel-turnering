@@ -13,7 +13,7 @@ function Rank({ n }: { n: number }) {
   return (
     <span
       className={`grid size-7 shrink-0 place-items-center rounded-full font-display text-base font-extrabold tabular ${
-        n === 1 ? "bg-ball text-ball-ink" : n <= 3 ? "bg-chalk/15" : "text-mute"
+        n === 1 ? "bg-ball text-ball-ink" : n <= 3 ? "bg-ink/15" : "text-mute"
       }`}
     >
       {n}
@@ -24,14 +24,14 @@ function Rank({ n }: { n: number }) {
 export function IndividualTable({ t, players }: { t: Tournament; players: Player[] }) {
   const lines = individualStandings(t);
   return (
-    <div className="overflow-hidden rounded-2xl bg-court/70 ring-1 ring-line">
+    <div className="overflow-hidden rounded-2xl bg-surface/70 ring-1 ring-line">
       <div className="grid grid-cols-[auto_1fr_repeat(3,1.9rem)_2.4rem] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
         <span className="w-7" />
         <span>Player</span>
         <span className="text-right">P</span>
         <span className="text-right">W</span>
         <span className="text-right">+/-</span>
-        <span className="text-right text-ball">Avg</span>
+        <span className="text-right text-accent">Avg</span>
       </div>
       {lines.map((l, i) => {
         const p = participant(t, l.id);
@@ -40,7 +40,7 @@ export function IndividualTable({ t, players }: { t: Tournament; players: Player
           <div
             key={l.id}
             className={`grid grid-cols-[auto_1fr_repeat(3,1.9rem)_2.4rem] items-center gap-x-1.5 px-3 py-2 tabular ${
-              i % 2 ? "bg-white/[0.02]" : ""
+              i % 2 ? "bg-ink/[0.03]" : ""
             } ${p?.active ? "" : "opacity-50"}`}
           >
             <Rank n={i + 1} />
@@ -51,7 +51,7 @@ export function IndividualTable({ t, players }: { t: Tournament; players: Player
             <span className="text-right text-mute">{l.played}</span>
             <span className="text-right">{l.won}</span>
             <span className="text-right text-mute">{signed(l.pointsFor - l.pointsAgainst)}</span>
-            <span className="text-right font-display text-xl font-extrabold text-ball">{fmtAvg(l.average)}</span>
+            <span className="text-right font-display text-xl font-extrabold text-accent">{fmtAvg(l.average)}</span>
           </div>
         );
       })}
@@ -65,7 +65,7 @@ export function IndividualTable({ t, players }: { t: Tournament; players: Player
 export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number; cutoff?: number }) {
   const lines = teamStandings(t, group);
   return (
-    <div className="overflow-hidden rounded-2xl bg-court/70 ring-1 ring-line">
+    <div className="overflow-hidden rounded-2xl bg-surface/70 ring-1 ring-line">
       <div className="grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
         <span className="w-7" />
         <span>{group !== undefined ? `Group ${String.fromCharCode(65 + group)}` : "Team"}</span>
@@ -80,7 +80,7 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
           <div
             key={l.id}
             className={`grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 px-3 py-2 tabular ${
-              cutoff !== undefined && i === cutoff - 1 ? "border-b border-dashed border-ball/50" : ""
+              cutoff !== undefined && i === cutoff - 1 ? "border-b border-dashed border-accent/60" : ""
             } ${tm?.withdrawn ? "opacity-45" : ""}`}
           >
             <Rank n={i + 1} />
@@ -97,7 +97,7 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
               {tm?.withdrawn && <span className="text-xs font-bold text-loss uppercase">withdrew</span>}
             </span>
             <span className="text-right text-mute">{l.played}</span>
-            <span className="text-right font-display text-xl font-extrabold text-ball">{l.won}</span>
+            <span className="text-right font-display text-xl font-extrabold text-accent">{l.won}</span>
             <span className="text-right text-mute">{l.lost}</span>
             <span className="text-right text-mute">{signed(l.pointsFor - l.pointsAgainst)}</span>
           </div>
@@ -127,7 +127,7 @@ export function Bracket({ t }: { t: Tournament }) {
                     const id = entrants[slot * 2 + i];
                     const won = o === (i === 0 ? "a" : "b");
                     return (
-                      <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${won ? "font-bold text-ball" : ""}`}>
+                      <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${won ? "font-bold text-accent" : ""}`}>
                         <span className="truncate">{id === null ? "Bye" : id === undefined ? "TBD" : teamName(t, id)}</span>
                         {m?.result && !m.result.walkover && (
                           <span className="tabular">{i === 0 ? m.result.a : m.result.b}</span>
@@ -136,7 +136,7 @@ export function Bracket({ t }: { t: Tournament }) {
                     );
                   };
                   return (
-                    <div key={slot} className="divide-y divide-line overflow-hidden rounded-xl bg-court/80 ring-1 ring-line">
+                    <div key={slot} className="divide-y divide-line overflow-hidden rounded-xl bg-surface/80 ring-1 ring-line">
                       {row(0)}
                       {row(1)}
                       {m?.result?.sets && m.result.sets.length > 1 && <div className="px-3 py-1 text-right text-[11px] text-mute">{formatResult(m.result)}</div>}
