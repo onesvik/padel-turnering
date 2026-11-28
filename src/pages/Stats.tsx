@@ -92,7 +92,7 @@ export function Stats() {
                     key={i}
                     value={sel.v}
                     onChange={(e) => sel.set(e.target.value)}
-                    className="w-full rounded-xl bg-night/60 px-3 py-3 text-chalk ring-1 ring-line outline-none focus:ring-2 focus:ring-ball"
+                    className="w-full rounded-xl bg-fence/60 px-3 py-3 text-chalk ring-1 ring-line outline-none focus:ring-2 focus:ring-ball"
                   >
                     <option value="">Pick player</option>
                     {rows.map((r) => (

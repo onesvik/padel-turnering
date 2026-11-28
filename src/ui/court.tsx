@@ -63,15 +63,15 @@ export function CourtCard({
     >
       {/* court lines: service lines and centre line */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="absolute inset-x-0 top-[22%] border-t border-chalk/10" />
-        <div className="absolute inset-x-0 bottom-[22%] border-t border-chalk/10" />
-        <div className="absolute inset-y-[22%] left-1/2 border-l border-chalk/10" />
+        <div className="absolute inset-x-0 top-[22%] border-t border-chalk/25" />
+        <div className="absolute inset-x-0 bottom-[22%] border-t border-chalk/25" />
+        <div className="absolute inset-y-[22%] left-1/2 border-l border-chalk/25" />
       </div>
       <div className="relative">
         {half("a")}
         <div className="relative flex items-center px-4">
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
-          <span className="mx-3 rounded-full bg-night px-2.5 py-0.5 text-[11px] font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-line">
+          <span className="mx-3 rounded-full bg-fence px-2.5 py-0.5 text-[11px] font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-line">
             {courtName}
           </span>
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
@@ -84,7 +84,7 @@ export function CourtCard({
         </div>
       )}
       {onScore && !m.result && (
-        <div className="relative border-t border-line bg-night/30 py-1.5 text-center text-xs font-bold tracking-widest text-ball uppercase">
+        <div className="relative border-t border-line bg-fence/30 py-1.5 text-center text-xs font-bold tracking-widest text-ball uppercase">
           Tap to enter score
         </div>
       )}
@@ -135,7 +135,7 @@ function ScoreForm({ t, m, onSave }: { t: Tournament; m: Match; onSave: (r: Resu
         <PointsInput scoring={scoring} a={a} b={b} setA={setA} setB={setB} side={side} setSide={setSide} names={names} />
       )}
 
-      <div className="mt-4 min-h-5 text-center text-sm text-clay">{error}</div>
+      <div className="mt-4 min-h-5 text-center text-sm text-loss">{error}</div>
       <div className="mt-2 flex gap-2">
         {m.result && (
           <Button variant="danger" onClick={() => onSave(undefined)}>
@@ -201,7 +201,7 @@ function PointsInput({
     return (
       <div className="space-y-3">
         {(["a", "b"] as const).map((s) => (
-          <div key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-night/40 p-3 ring-1 ring-line">
+          <div key={s} className="flex items-center justify-between gap-3 rounded-2xl bg-fence/40 p-3 ring-1 ring-line">
             <span className="min-w-0 truncate font-semibold">{names(s)}</span>
             <Stepper value={s === "a" ? a : b} onChange={s === "a" ? setA : setB} max={199} />
           </div>
@@ -220,7 +220,7 @@ function PointsInput({
             key={s}
             type="button"
             onClick={() => setSide(s)}
-            className={`rounded-2xl p-3 text-left ring-1 transition ${s === side ? "bg-ball/12 ring-2 ring-ball" : "bg-night/40 ring-line"}`}
+            className={`rounded-2xl p-3 text-left ring-1 transition ${s === side ? "bg-ball/12 ring-2 ring-ball" : "bg-fence/40 ring-line"}`}
           >
             <div className="truncate text-sm font-semibold">{names(s)}</div>
             <div className={`font-display text-5xl leading-none font-extrabold tabular ${s === side ? "text-ball" : ""}`}>
@@ -273,7 +273,7 @@ function SetsInput({
         ))}
       </div>
       {sets.map((set, i) => (
-        <div key={i} className="rounded-2xl bg-night/40 p-2 ring-1 ring-line">
+        <div key={i} className="rounded-2xl bg-fence/40 p-2 ring-1 ring-line">
           <div className="mb-1.5 text-center text-[11px] font-bold tracking-widest text-mute uppercase">Set {i + 1}</div>
           <div className="grid grid-cols-2 gap-2 [&>*]:w-full [&>*]:justify-between">
             <Stepper value={set[0]} onChange={(v) => update(i, 0, v)} max={scoring.gamesPerSet + 1} />

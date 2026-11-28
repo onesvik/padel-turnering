@@ -4,7 +4,8 @@ import { newId } from "../domain/tournament";
 import type { Id, Player } from "../domain/types";
 import { Icon, TextInput } from "./kit";
 
-const tones = ["#d7ff3d", "#ff7a45", "#7ef0a8", "#7cc7ff", "#ffcf5c", "#f39bff", "#ff8f8f", "#a0f0ff"];
+/** Tints of the court palette: ball, line white and court blues. */
+const tones = ["#d7ff3d", "#f7f9fb", "#8fbcf0", "#e8fb9c", "#c9dcf5", "#5f9be0"];
 
 function tone(name: string) {
   let h = 0;
@@ -23,13 +24,13 @@ export const initials = (name: string) =>
 export function Avatar({ name, photo, size = 40, dim }: { name: string; photo?: string; size?: number; dim?: boolean }) {
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-2 ring-night ${dim ? "opacity-40 grayscale" : ""}`}
+      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-2 ring-fence ${dim ? "opacity-40 grayscale" : ""}`}
       style={{ width: size, height: size, background: photo ? undefined : tone(name) }}
     >
       {photo ? (
         <img src={photo} alt="" className="size-full object-cover" />
       ) : (
-        <span className="font-display font-extrabold text-night" style={{ fontSize: size * 0.42 }}>
+        <span className="font-display font-extrabold text-fence" style={{ fontSize: size * 0.42 }}>
           {initials(name)}
         </span>
       )}

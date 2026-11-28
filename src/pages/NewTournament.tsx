@@ -274,9 +274,9 @@ export function NewTournament() {
         )}
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-night via-night/95 to-transparent px-4 pt-6 pb-safe">
+      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-fence via-fence/95 to-transparent px-4 pt-6 pb-safe">
         <div className="mb-2 min-h-5 text-center text-sm">
-          {problem ? <span className="text-clay">{problem}</span> : <span className="text-mute">{summary}</span>}
+          {problem ? <span className="text-loss">{problem}</span> : <span className="text-mute">{summary}</span>}
         </div>
         <Button variant="primary" className="w-full py-4 text-base" disabled={!!problem} onClick={() => void start()}>
           <Icon name="play" className="size-5" /> Start tournament

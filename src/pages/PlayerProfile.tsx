@@ -86,7 +86,7 @@ export function PlayerProfile() {
                   key={i}
                   title={o}
                   className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
-                    o === "won" ? "bg-win/20 text-win" : o === "lost" ? "bg-loss/15 text-loss" : "bg-chalk/10 text-mute"
+                    o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-chalk/15 text-chalk" : "text-mute ring-1 ring-line"
                   }`}
                 >
                   {o === "won" ? "W" : o === "lost" ? "L" : "D"}
@@ -121,7 +121,7 @@ export function PlayerProfile() {
               )}
               {nemesis && (
                 <Card className="p-3.5">
-                  <div className="text-[10px] font-bold tracking-widest text-clay uppercase">Toughest opponent</div>
+                  <div className="text-[10px] font-bold tracking-widest text-chalk uppercase">Toughest opponent</div>
                   <div className="mt-2 flex items-center gap-2">
                     <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
                     <span className="truncate font-semibold">{nemesis.name}</span>

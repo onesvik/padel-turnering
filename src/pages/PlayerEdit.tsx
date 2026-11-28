@@ -49,7 +49,7 @@ export function PlayerEdit() {
       <div className="mb-7 flex flex-col items-center">
         <button type="button" onClick={() => file.current?.click()} className="group relative">
           <Avatar name={name || "?"} photo={photo} size={132} />
-          <span className="absolute right-1 bottom-1 grid size-10 place-items-center rounded-full bg-ball text-ball-ink ring-4 ring-night">
+          <span className="absolute right-1 bottom-1 grid size-10 place-items-center rounded-full bg-ball text-ball-ink ring-4 ring-fence">
             <Icon name="camera" />
           </span>
         </button>
@@ -75,7 +75,7 @@ export function PlayerEdit() {
             }
           }}
         />
-        {error && <p className="mt-2 text-sm text-clay">{error}</p>}
+        {error && <p className="mt-2 text-sm text-loss">{error}</p>}
       </div>
 
       <Section title="Details">
