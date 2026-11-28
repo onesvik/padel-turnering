@@ -66,7 +66,7 @@ export function TournamentView() {
           onChange={setTab}
           options={[
             { value: "matches", label: "Matches" },
-            { value: "table", label: "Table" },
+            { value: "table", label: "Standings" },
             { value: "people", label: isTeamFormat(t.format) ? "Teams" : "Players" },
           ]}
         />
@@ -173,7 +173,7 @@ function Matches({
           </div>
           {cur.byes.length > 0 && (
             <p className="mt-3 text-sm text-mute">
-              <span className="font-semibold text-chalk">{cur.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span>{" "}
+              <span className="font-semibold text-ink">{cur.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span>{" "}
               {byeNames(cur)}
             </p>
           )}
@@ -214,7 +214,7 @@ function Matches({
         <Section title="Walkovers">
           <div className="space-y-1 text-sm">
             {walkovers.map((m) => (
-              <div key={m.id} className="rounded-xl bg-court/50 px-3 py-2 ring-1 ring-line">
+              <div key={m.id} className="rounded-xl bg-surface/50 px-3 py-2 ring-1 ring-line">
                 <span className="font-semibold">{teamName(t, m.result?.walkover === "a" ? m.teamA : m.teamB)}</span>
                 <span className="text-mute"> over {teamName(t, m.result?.walkover === "a" ? m.teamB : m.teamA)}</span>
               </div>
@@ -227,7 +227,7 @@ function Matches({
         <Section title="Earlier rounds">
           <div className="space-y-2">
             {earlier.map((r) => (
-              <details key={r.index} className="group rounded-2xl bg-court/40 ring-1 ring-line">
+              <details key={r.index} className="group rounded-2xl bg-surface/40 ring-1 ring-line">
                 <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-semibold">
                   {roundTitle(t, r)}
                   <Icon name="chevron" className="size-4 text-mute transition group-open:rotate-90" />
@@ -318,7 +318,7 @@ function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => 
     <>
       {!teamMode && (
         <Section title={`${t.participants.filter((p) => p.active).length} playing`}>
-          <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">
+          <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
             {t.participants.map((p) =>
               row(
                 p.id,
@@ -352,7 +352,7 @@ function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => 
         <Section title={`${t.teams.filter((tm) => !tm.withdrawn).length} teams`}>
           <div className="space-y-3">
             {t.teams.map((tm, ti) => (
-              <div key={tm.id} className={`rounded-2xl bg-court/60 px-4 pt-3 pb-1 ring-1 ring-line ${tm.withdrawn ? "opacity-50" : ""}`}>
+              <div key={tm.id} className={`rounded-2xl bg-surface/60 px-4 pt-3 pb-1 ring-1 ring-line ${tm.withdrawn ? "opacity-50" : ""}`}>
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1 font-display text-xl font-extrabold uppercase">
                     {tm.name || `Team ${ti + 1}`}
@@ -441,7 +441,7 @@ function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => 
       <Sheet open={sheet?.kind === "sub"} onClose={close} title="Substitute">
         {sheet?.kind === "sub" && sheet.outId && (
           <p className="mb-3 text-sm text-mute">
-            Who comes in for <span className="font-semibold text-chalk">{participant(t, sheet.outId)?.name}</span>? Played matches
+            Who comes in for <span className="font-semibold text-ink">{participant(t, sheet.outId)?.name}</span>? Played matches
             stay with the original player.
           </p>
         )}
@@ -478,7 +478,7 @@ function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => 
           />
           {renameTarget?.playerId && (
             <label className="mt-3 flex items-center gap-2 text-sm text-mute">
-              <input type="checkbox" checked={alsoProfile} onChange={(e) => setAlsoProfile(e.target.checked)} className="size-4 accent-ball" />
+              <input type="checkbox" checked={alsoProfile} onChange={(e) => setAlsoProfile(e.target.checked)} className="size-4 accent-accent" />
               Also rename the saved profile
             </label>
           )}

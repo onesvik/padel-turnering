@@ -12,7 +12,7 @@ export function WinTrend({ history }: { history: TournamentLine[] }) {
   const sel = active === undefined ? undefined : shown[active];
 
   return (
-    <div className="rounded-2xl bg-court/60 p-4 ring-1 ring-line">
+    <div className="rounded-2xl bg-surface/60 p-4 ring-1 ring-line">
       <div className="mb-3 flex min-h-10 items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold">Win rate per tournament</div>
@@ -22,7 +22,7 @@ export function WinTrend({ history }: { history: TournamentLine[] }) {
         </div>
         {sel && (
           <div className="text-right text-xs">
-            <div className="font-semibold text-chalk">{sel.name}</div>
+            <div className="font-semibold text-ink">{sel.name}</div>
             <div className="text-mute tabular">
               {formatDate(sel.date)} · {sel.won}/{sel.matches} won · {pct(sel.won / sel.matches)}
               {sel.rank ? ` · #${sel.rank}` : ""}
@@ -51,7 +51,7 @@ export function WinTrend({ history }: { history: TournamentLine[] }) {
               >
                 <span
                   className={`block w-full rounded-t-[4px] transition ${
-                    active === undefined || active === i ? "bg-ball" : "bg-ball/35"
+                    active === undefined || active === i ? "bg-ball" : "bg-accent/35"
                   }`}
                   style={{ height: Math.max(2, rate * h) }}
                 />

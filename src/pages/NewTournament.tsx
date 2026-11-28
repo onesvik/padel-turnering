@@ -121,10 +121,10 @@ export function NewTournament() {
               type="button"
               onClick={() => setFormat(f)}
               className={`rounded-2xl p-3.5 text-left ring-1 transition ${
-                f === format ? "bg-ball/12 ring-2 ring-ball" : "bg-court/60 ring-line hover:bg-court"
+                f === format ? "bg-accent/12 ring-2 ring-accent" : "bg-surface/60 ring-line hover:bg-surface"
               }`}
             >
-              <div className={`font-display text-xl leading-tight font-extrabold uppercase ${f === format ? "text-ball" : ""}`}>
+              <div className={`font-display text-xl leading-tight font-extrabold uppercase ${f === format ? "text-accent" : ""}`}>
                 {formats[f].label}
               </div>
               <div className="mt-1 text-xs leading-snug text-mute">{formats[f].blurb}</div>
@@ -132,7 +132,7 @@ export function NewTournament() {
           ))}
         </div>
         {format === "groups" && (
-          <div className="mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-court/60 p-3.5 ring-1 ring-line">
+          <div className="mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-surface/60 p-3.5 ring-1 ring-line">
             <div>
               <div className="mb-1.5 text-xs font-semibold text-mute">Groups</div>
               <Stepper value={groupCount} onChange={setGroupCount} min={1} max={8} />
@@ -145,7 +145,7 @@ export function NewTournament() {
         )}
       </Section>
 
-      <Section title="Scoring" aside={<span className="text-xs text-ball">{describeScoring(scoring)}</span>}>
+      <Section title="Scoring" aside={<span className="text-xs text-accent">{describeScoring(scoring)}</span>}>
         <Segmented<Kind>
           value={scoring.kind}
           onChange={(k) => setScoring(defaults[k])}
@@ -242,7 +242,7 @@ export function NewTournament() {
           <div className={`mt-3 ${teamMode ? "grid gap-2" : "flex flex-wrap gap-2"}`}>
             {teamMode
               ? Array.from({ length: Math.ceil(picked.length / 2) }, (_, ti) => (
-                  <div key={ti} className="flex items-center gap-2 rounded-2xl bg-court/60 p-2 ring-1 ring-line">
+                  <div key={ti} className="flex items-center gap-2 rounded-2xl bg-surface/60 p-2 ring-1 ring-line">
                     <span className="w-14 shrink-0 text-center font-display text-lg font-extrabold text-mute uppercase">
                       T{ti + 1}
                     </span>
@@ -274,7 +274,7 @@ export function NewTournament() {
         )}
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-fence via-fence/95 to-transparent px-4 pt-6 pb-safe">
+      <div className="sticky bottom-0 -mx-4 bg-gradient-to-t from-page via-page/95 to-transparent px-4 pt-6 pb-safe">
         <div className="mb-2 min-h-5 text-center text-sm">
           {problem ? <span className="text-loss">{problem}</span> : <span className="text-mute">{summary}</span>}
         </div>
@@ -302,7 +302,7 @@ function PickedChip({
   return (
     <span
       className={`flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-1 pl-1 ring-1 transition ${
-        selected ? "bg-ball/20 ring-ball" : "bg-glass ring-line"
+        selected ? "bg-accent/20 ring-accent" : "bg-glass ring-line"
       } ${onTap ? "" : "flex-none"}`}
     >
       <button type="button" onClick={onTap} className="flex min-w-0 flex-1 items-center gap-2 text-left">

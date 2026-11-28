@@ -42,18 +42,18 @@ export function Players() {
               key={p.id}
               to={`/players/${p.id}`}
               style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}
-              className="flex flex-col items-center rounded-2xl bg-court/60 px-3 pt-4 pb-3 text-center ring-1 ring-line transition animate-rise hover:bg-court"
+              className="flex flex-col items-center rounded-2xl bg-surface/60 px-3 pt-4 pb-3 text-center ring-1 ring-line transition animate-rise hover:bg-surface"
             >
               <Avatar name={p.name} photo={p.photo} size={72} />
               <div className="mt-2 w-full truncate font-semibold">{p.name}</div>
               {p.nickname && <div className="w-full truncate text-xs text-mute">“{p.nickname}”</div>}
               <div className="mt-2 flex gap-3 text-xs text-mute tabular">
                 <span>
-                  <span className="font-semibold text-chalk">{s.matches}</span> played
+                  <span className="font-semibold text-ink">{s.matches}</span> played
                 </span>
                 {s.matches > 0 && (
                   <span>
-                    <span className="font-semibold text-ball">{pct(winRate(s))}</span> won
+                    <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
                   </span>
                 )}
               </div>

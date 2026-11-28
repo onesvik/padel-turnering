@@ -57,7 +57,7 @@ export function Stats() {
                 ]}
               />
             </div>
-            <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">
+            <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
               {rows.map((r, i) => (
                 <Link key={r.p.id} to={`/players/${r.p.id}`} className={`flex items-center gap-3 py-2.5 ${fadeFew && r.s.matches < minMatches ? "opacity-60" : ""}`}>
                   <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{i + 1}</span>
@@ -69,7 +69,7 @@ export function Stats() {
                       {r.s.titles ? ` · ${plural(r.s.titles, "title")}` : ""}
                     </span>
                   </span>
-                  <span className="font-display text-2xl font-extrabold text-ball tabular">
+                  <span className="font-display text-2xl font-extrabold text-accent tabular">
                     {sort === "rate" ? pct(r.rate) : sort === "avg" ? r.avg.toFixed(1) : value(r)}
                   </span>
                 </Link>
@@ -92,7 +92,7 @@ export function Stats() {
                     key={i}
                     value={sel.v}
                     onChange={(e) => sel.set(e.target.value)}
-                    className="w-full rounded-xl bg-fence/60 px-3 py-3 text-chalk ring-1 ring-line outline-none focus:ring-2 focus:ring-ball"
+                    className="w-full rounded-xl bg-page/60 px-3 py-3 text-ink ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
                   >
                     <option value="">Pick player</option>
                     {rows.map((r) => (
@@ -134,7 +134,7 @@ export function Stats() {
                   <div className="text-[10px] font-bold tracking-widest text-mute uppercase">As partners</div>
                   {h.together.matches ? (
                     <>
-                      <div className="mt-1 font-display text-4xl font-extrabold text-ball tabular">{pct(h.together.won / h.together.matches)}</div>
+                      <div className="mt-1 font-display text-4xl font-extrabold text-accent tabular">{pct(h.together.won / h.together.matches)}</div>
                       <div className="text-xs text-mute">
                         {h.together.won} of {h.together.matches} won
                       </div>

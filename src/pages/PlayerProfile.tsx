@@ -73,7 +73,7 @@ export function PlayerProfile() {
               { label: "Titles", value: s.titles },
             ].map((k) => (
               <Card key={k.label} className="px-2 py-3 text-center">
-                <div className={`font-display text-3xl leading-none font-extrabold tabular ${k.accent ? "text-ball" : ""}`}>{k.value}</div>
+                <div className={`font-display text-3xl leading-none font-extrabold tabular ${k.accent ? "text-accent" : ""}`}>{k.value}</div>
                 <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">{k.label}</div>
               </Card>
             ))}
@@ -86,7 +86,7 @@ export function PlayerProfile() {
                   key={i}
                   title={o}
                   className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
-                    o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-chalk/15 text-chalk" : "text-mute ring-1 ring-line"
+                    o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-ink/15 text-ink" : "text-mute ring-1 ring-line"
                   }`}
                 >
                   {o === "won" ? "W" : o === "lost" ? "L" : "D"}
@@ -109,7 +109,7 @@ export function PlayerProfile() {
             <div className="mb-7 grid grid-cols-2 gap-2">
               {best && (
                 <Card className="p-3.5">
-                  <div className="text-[10px] font-bold tracking-widest text-ball uppercase">Best partner</div>
+                  <div className="text-[10px] font-bold tracking-widest text-accent uppercase">Best partner</div>
                   <div className="mt-2 flex items-center gap-2">
                     <Avatar name={best.name} photo={photoOf(best.key)} size={32} />
                     <span className="truncate font-semibold">{best.name}</span>
@@ -121,7 +121,7 @@ export function PlayerProfile() {
               )}
               {nemesis && (
                 <Card className="p-3.5">
-                  <div className="text-[10px] font-bold tracking-widest text-chalk uppercase">Toughest opponent</div>
+                  <div className="text-[10px] font-bold tracking-widest text-ink uppercase">Toughest opponent</div>
                   <div className="mt-2 flex items-center gap-2">
                     <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
                     <span className="truncate font-semibold">{nemesis.name}</span>
@@ -136,21 +136,21 @@ export function PlayerProfile() {
 
           {s.partners.length > 0 && (
             <Section title="Partners" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
-              <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
+              <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
             </Section>
           )}
 
           {s.opponents.length > 0 && (
             <Section title="Opponents" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
-              <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
+              <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
             </Section>
           )}
 
           <Section title="Tournaments">
-            <div className="divide-y divide-line rounded-2xl bg-court/60 px-4 ring-1 ring-line">
+            <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
               {[...s.history].reverse().map((h) => (
                 <Link key={h.tournamentId} to={`/t/${h.tournamentId}`} className="flex items-center gap-3 py-2.5">
-                  <span className="w-10 text-center font-display text-2xl font-extrabold text-ball tabular">{h.rank ? `#${h.rank}` : "–"}</span>
+                  <span className="w-10 text-center font-display text-2xl font-extrabold text-accent tabular">{h.rank ? `#${h.rank}` : "–"}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{h.name}</span>
                     <span className="block text-xs text-mute">{formatDate(h.date)}</span>

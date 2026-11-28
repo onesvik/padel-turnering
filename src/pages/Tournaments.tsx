@@ -89,8 +89,8 @@ function TournamentRow({ t, live, delay }: { t: Tournament; live?: boolean; dela
     <Link
       to={`/t/${t.id}`}
       style={{ animationDelay: `${delay * 50}ms` }}
-      className={`flex items-center gap-4 rounded-2xl px-4 py-3.5 ring-1 ring-line transition animate-rise hover:bg-white/5 ${
-        live ? "bg-court" : "bg-court/40"
+      className={`flex items-center gap-4 rounded-2xl px-4 py-3.5 ring-1 ring-line transition animate-rise hover:bg-ink/5 ${
+        live ? "bg-surface" : "bg-surface/40"
       }`}
     >
       <div className="w-12 shrink-0 text-center">
@@ -108,7 +108,7 @@ function TournamentRow({ t, live, delay }: { t: Tournament; live?: boolean; dela
           {formats[t.format].label} · {people} · {live ? `Round ${t.rounds.length}` : describeScoring(t.scoring)}
         </div>
         {winner && (
-          <div className="mt-0.5 flex items-center gap-1 truncate text-sm text-ball">
+          <div className="mt-0.5 flex items-center gap-1 truncate text-sm text-accent">
             <Icon name="trophy" className="size-3.5" />
             {winner}
           </div>

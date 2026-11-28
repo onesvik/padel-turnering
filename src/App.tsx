@@ -35,7 +35,7 @@ export function App() {
         </Routes>
       </main>
       {showTabs && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-fence/85 backdrop-blur-lg pb-safe">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/85 backdrop-blur-lg pb-safe">
           <div className="mx-auto flex max-w-2xl">
             {tabs.map((t) => (
               <NavLink
@@ -44,7 +44,7 @@ export function App() {
                 end
                 className={({ isActive }) =>
                   `flex flex-1 flex-col items-center gap-1 pt-2.5 pb-1 text-[11px] font-bold tracking-widest uppercase transition ${
-                    isActive ? "text-ball" : "text-mute"
+                    isActive ? "text-accent" : "text-mute"
                   }`
                 }
               >
