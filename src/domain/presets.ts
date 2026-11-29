@@ -17,6 +17,8 @@ export interface Template {
   courts: string[];
   groupCount?: number;
   advancePerGroup?: number;
+  playoffB?: boolean;
+  thirdPlace?: boolean;
   playerIds?: Id[];
   createdAt: number;
 }

@@ -26,7 +26,7 @@ export function CourtCard({
 }) {
   const o = m.result ? outcome(m.result) : undefined;
   const photo = (id: string) => players.find((p) => p.id === participant(t, id)?.playerId)?.photo;
-  const courtName = m.court >= 0 ? t.courts[m.court] : "Walkover";
+  const courtName = m.court >= 0 ? t.courts[m.court] : m.result?.walkover ? "Walkover" : "Next up";
 
   const half = (side: Side) => {
     const won = o === side;
@@ -41,7 +41,7 @@ export function CourtCard({
         </div>
         <div className="min-w-0 flex-1 leading-tight">
           {sideNames(t, m, side).map((n, i) => (
-            <div key={i} className={`truncate font-semibold ${big ? "text-2xl" : "text-[15px]"}`}>
+            <div key={i} className={`truncate font-semibold ${big ? "text-2xl" : "text-[0.95rem]"}`}>
               {n}
             </div>
           ))}
@@ -108,7 +108,7 @@ export function ScoreSheet({
   onSave: (result: Result | undefined) => void;
 }) {
   return (
-    <Sheet open={!!m} onClose={onClose} title={m && m.court >= 0 ? t.courts[m.court] : "Score"}>
+    <Sheet open={!!m} onClose={onClose} title={m && m.court >= 0 ? t.courts[m.court] : "Next up"}>
       {m && <ScoreForm key={m.id} t={t} m={m} onSave={onSave} />}
     </Sheet>
   );

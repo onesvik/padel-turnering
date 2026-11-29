@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { usePlayers, useTournament } from "../data/store";
-import { bracketRoundName, bracketRounds } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
-import { champion, currentRound, knockoutStarted, participant, roundMatches, teamName } from "../domain/tournament";
-import { isTeamFormat, type Round, type Tournament } from "../domain/types";
+import { champion, currentRound, knockoutStarted, participant, playoffs, playoffWinner, roundMatches, teamName } from "../domain/tournament";
+import { isTeamFormat, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
 import { CourtCard } from "../ui/court";
 import { formats } from "../ui/formats";
+import { matchCaption, roundTitle } from "../ui/rounds";
 import { Icon } from "../ui/kit";
 import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
 
@@ -24,14 +24,6 @@ function useTvScale() {
   }, []);
 }
 
-function roundLabel(t: Tournament, r: Round) {
-  if (r.stage === "knockout" && t.bracket) {
-    const n = t.rounds.filter((x) => x.stage === "knockout" && x.index <= r.index).length - 1;
-    return bracketRoundName(n, bracketRounds(t.bracket));
-  }
-  const n = t.rounds.filter((x) => x.stage === r.stage && x.index <= r.index).length;
-  return r.stage === "group" ? `Group stage · Round ${n}` : `Round ${n}`;
-}
 
 function winnerName(t: Tournament) {
   if (t.format === "groups") {
@@ -63,7 +55,7 @@ export function TvView() {
 
   if (!t) return null;
   const cur = currentRound(t);
-  const matches = cur ? roundMatches(t, cur.index).sort((a, b) => a.court - b.court) : [];
+  const matches = cur ? roundMatches(t, cur.index).sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court)) : [];
   const winner = winnerName(t);
   const byes = cur?.byes.map((bid) => (isTeamFormat(t.format) ? teamName(t, bid) : participant(t, bid)?.name)).join(", ");
   const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
@@ -78,7 +70,7 @@ export function TvView() {
           <h1 className="truncate font-display text-6xl leading-none font-extrabold uppercase">{t.name}</h1>
         </div>
         {cur && !winner && (
-          <div className="text-right font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundLabel(t, cur)}</div>
+          <div className="text-right font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundTitle(t, cur)}</div>
         )}
         {!full && (
           <button
@@ -92,11 +84,14 @@ export function TvView() {
       </header>
 
       {winner && (
-        <div className="mb-5 flex items-center gap-5 rounded-3xl bg-ball px-6 py-5 text-ball-ink">
-          <Icon name="trophy" className="size-14" />
+        <div className="mb-4 flex items-center gap-5 rounded-3xl bg-ball px-6 py-3 text-ball-ink">
+          <Icon name="trophy" className="size-10" />
           <div className="min-w-0">
             <div className="text-sm font-bold tracking-[0.2em] uppercase opacity-70">{t.format === "groups" ? "Champions" : "Winner"}</div>
-            <div className="truncate font-display text-6xl leading-none font-extrabold uppercase">{winner}</div>
+            <div className="truncate font-display text-5xl leading-none font-extrabold uppercase">{winner}</div>
+            {t.format === "groups" && playoffWinner(t, "B") && (
+              <div className="mt-1 truncate text-xl font-semibold opacity-80">B playoff: {teamName(t, playoffWinner(t, "B"))}</div>
+            )}
           </div>
         </div>
       )}
@@ -106,7 +101,12 @@ export function TvView() {
           {cur && t.scoring.kind === "time" && t.status === "active" && <RoundClock round={cur} minutes={t.scoring.minutes} />}
           <div className={`grid content-start gap-4 ${matches.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
             {matches.map((m) => (
-              <CourtCard key={m.id} t={t} m={m} players={players} big />
+              <div key={m.id}>
+                {matchCaption(t, m) && (
+                  <div className="mb-1.5 text-sm font-bold tracking-widest text-accent uppercase">{matchCaption(t, m)}</div>
+                )}
+                <CourtCard t={t} m={m} players={players} big={matches.length <= 2} />
+              </div>
             ))}
           </div>
           {byes && (
@@ -125,7 +125,14 @@ export function TvView() {
           ) : t.format === "teams" ? (
             <TeamTable t={t} />
           ) : knockoutStarted(t) ? (
-            <Bracket t={t} />
+            <div className="space-y-4">
+              {playoffs(t).map((p) => (
+                <div key={p}>
+                  {t.bracketB && <div className="mb-1.5 text-sm font-bold text-ink">{p} playoff</div>}
+                  <Bracket t={t} playoff={p} hideWinner />
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="space-y-3">
               {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (

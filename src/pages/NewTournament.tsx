@@ -33,6 +33,8 @@ export function NewTournament() {
   const [picked, setPicked] = useState<Pick[]>([]);
   const [groupCount, setGroupCount] = useState(2);
   const [advance, setAdvance] = useState(2);
+  const [playoffB, setPlayoffB] = useState(true);
+  const [thirdPlace, setThirdPlace] = useState(true);
   const [swapFrom, setSwapFrom] = useState<number>();
   const [pasting, setPasting] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -61,7 +63,7 @@ export function NewTournament() {
     if (teamCount < 2) return "Add at least 2 teams";
     if (format === "groups") {
       if (teamCount < groupCount * 2) return `${groupCount} groups need at least ${groupCount * 2} teams`;
-      if (groupCount * advance < 2) return "At least 2 teams must go through to the knockout";
+      if (groupCount * advance < 2) return "At least 2 teams must go through to the A playoff";
       if (advance > Math.floor(teamCount / groupCount)) return "More teams go through than there are in a group";
     }
     return undefined;
@@ -90,6 +92,8 @@ export function NewTournament() {
       players: picked,
       groupCount: format === "groups" ? groupCount : undefined,
       advancePerGroup: format === "groups" ? advance : undefined,
+      playoffB: format === "groups" ? playoffB : undefined,
+      thirdPlace: format === "groups" ? thirdPlace : undefined,
     });
     await saveTournament(t);
     await setSetting("courts", t.courts);
@@ -125,6 +129,10 @@ export function NewTournament() {
     setCourts(tpl.courts);
     if (tpl.groupCount) setGroupCount(tpl.groupCount);
     if (tpl.advancePerGroup) setAdvance(tpl.advancePerGroup);
+    if (tpl.format === "groups") {
+      setPlayoffB(tpl.playoffB ?? false);
+      setThirdPlace(tpl.thirdPlace ?? false);
+    }
     if (tpl.playerIds?.length) setPicked(idsToPicks(tpl.playerIds));
     setAppliedTemplate(tpl.id);
   };
@@ -138,6 +146,8 @@ export function NewTournament() {
       courts: courts.map((c) => c.trim()),
       groupCount: format === "groups" ? groupCount : undefined,
       advancePerGroup: format === "groups" ? advance : undefined,
+      playoffB: format === "groups" ? playoffB : undefined,
+      thirdPlace: format === "groups" ? thirdPlace : undefined,
       playerIds: templateWithPlayers ? picked.flatMap((p) => (p.playerId ? [p.playerId] : [])) : undefined,
       createdAt: Date.now(),
     };
@@ -211,9 +221,21 @@ export function NewTournament() {
               <Stepper value={groupCount} onChange={setGroupCount} min={1} max={8} />
             </div>
             <div>
-              <div className="mb-1.5 text-xs font-semibold text-mute">Through per group</div>
+              <div className="mb-1.5 text-xs font-semibold text-mute">To A playoff per group</div>
               <Stepper value={advance} onChange={setAdvance} min={1} max={8} />
             </div>
+            {[
+              { on: playoffB, set: setPlayoffB, label: "B playoff for the rest", hint: "Everyone not in the A playoff plays their own bracket." },
+              { on: thirdPlace, set: setThirdPlace, label: "3rd place match", hint: "Semi-final losers play for bronze." },
+            ].map((o) => (
+              <label key={o.label} className="col-span-2 flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={o.on} onChange={(e) => o.set(e.target.checked)} className="mt-0.5 size-5 accent-accent" />
+                <span>
+                  <span className="block text-sm font-semibold">{o.label}</span>
+                  <span className="block text-xs text-mute">{o.hint}</span>
+                </span>
+              </label>
+            ))}
           </div>
         )}
       </Section>
