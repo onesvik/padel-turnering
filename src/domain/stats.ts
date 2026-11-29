@@ -1,7 +1,7 @@
 import { bracketEntrants, bracketRounds } from "./schedule";
 import { outcome } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
-import { champion } from "./tournament";
+import { bronzeMatch, champion, playoffMatches } from "./tournament";
 import { type Id, isTeamFormat, type Match, type Side, type Tournament } from "./types";
 
 /** Saved players by id; guests by name, so they still show up as partners. */
@@ -88,11 +88,17 @@ function finishRank(t: Tournament, pids: Set<Id>): number | undefined {
     const i = teamStandings(t).findIndex((l) => teamIds.has(l.id));
     return i === -1 ? undefined : i + 1;
   }
+  // Places 1–4 come from the A playoff: final, then the 3rd place match.
   const winner = champion(t);
   if (!winner || !t.bracket) return undefined;
   if (teamIds.has(winner)) return 1;
-  const finalists = bracketEntrants(t.bracket, t.matches, bracketRounds(t.bracket) - 1);
-  return finalists.some((id) => id && teamIds.has(id)) ? 2 : undefined;
+  const finalists = bracketEntrants(t.bracket, playoffMatches(t, "A"), bracketRounds(t.bracket) - 1);
+  if (finalists.some((id) => id && teamIds.has(id))) return 2;
+  const bronze = bronzeMatch(t, "A");
+  if (!bronze?.result) return undefined;
+  const bronzeWinner = outcome(bronze.result) === "a" ? bronze.teamA : bronze.teamB;
+  if (bronzeWinner && teamIds.has(bronzeWinner)) return 3;
+  return [bronze.teamA, bronze.teamB].some((id) => id && teamIds.has(id)) ? 4 : undefined;
 }
 
 export function playerStats(playerId: Id, tournaments: readonly Tournament[]): PlayerStats {

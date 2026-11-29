@@ -52,11 +52,14 @@ export interface Result {
 
 export type Stage = "main" | "group" | "knockout";
 
+/** Groups format: A playoff for the top of each group, B playoff for the rest. */
+export type Playoff = "A" | "B";
+
 export interface Match {
   id: Id;
   /** Index into Tournament.rounds; -1 for walkovers awarded outside a round. */
   round: number;
-  /** Index into Tournament.courts; -1 when not on a court. */
+  /** Index into Tournament.courts; -1 when not on a court (a walkover, or waiting for a free court). */
   court: number;
   a: [Id, Id];
   b: [Id, Id];
@@ -66,6 +69,10 @@ export interface Match {
   /** Knockout only: bracket round (0 = first) and pair index within it. */
   bracketRound?: number;
   slot?: number;
+  /** Knockout only; matches from before B playoffs existed have none and count as A. */
+  playoff?: Playoff;
+  /** The 3rd place match between the semi-final losers. */
+  bronze?: boolean;
   result?: Result;
 }
 
@@ -93,8 +100,14 @@ export interface Tournament {
   /** groups format only. */
   groupCount?: number;
   advancePerGroup?: number;
-  /** Knockout seeding (team ids, null = bye), set when the knockout starts. */
+  /** A playoff seeding (team ids, null = bye), set when the knockout starts. */
   bracket?: (Id | null)[];
+  /** B playoff seeding, for the teams that didn't reach the A playoff. */
+  bracketB?: (Id | null)[];
+  /** groups format: send everyone not in the A playoff to a B playoff. */
+  playoffB?: boolean;
+  /** groups format: semi-final losers play for 3rd place. */
+  thirdPlace?: boolean;
   status: "active" | "finished";
   createdAt: number;
 }

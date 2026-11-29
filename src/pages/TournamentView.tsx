@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { deleteTournament, savePlayer, saveTournament, usePlayers, useTournament } from "../data/store";
-import { bracketRoundName, bracketRounds } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import {
@@ -15,6 +14,8 @@ import {
   nextStep,
   participant,
   pauseClock,
+  playoffs,
+  playoffWinner,
   redrawRound,
   renameParticipant,
   renameTeam,
@@ -31,6 +32,7 @@ import {
 } from "../domain/tournament";
 import { type Id, isTeamFormat, type Match, type Round, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
+import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
 import { formatDate, formats } from "../ui/formats";
 import { Button, Icon, IconButton, PageHeader, Section, Segmented, Sheet, TextInput } from "../ui/kit";
@@ -95,9 +97,12 @@ function Winner({ t, players }: { t: Tournament; players: { id: Id; photo?: stri
   if (t.status !== "finished" && !champion(t)) return null;
   let name: string | undefined;
   let photo: string | undefined;
+  let runnerUp: string | undefined;
   if (t.format === "groups") {
     const c = champion(t);
     name = c && teamName(t, c);
+    const b = playoffWinner(t, "B");
+    runnerUp = b && `B playoff: ${teamName(t, b)}`;
   } else if (t.format === "teams") {
     const top = teamStandings(t)[0];
     name = top?.played ? teamName(t, top.id) : undefined;
@@ -114,19 +119,12 @@ function Winner({ t, players }: { t: Tournament; players: { id: Id; photo?: stri
       <div className="min-w-0">
         <div className="text-xs font-bold tracking-[0.2em] uppercase opacity-70">{t.format === "groups" ? "Champions" : "Winner"}</div>
         <div className="line-clamp-2 font-display text-3xl leading-[0.95] font-extrabold uppercase">{name}</div>
+        {runnerUp && <div className="mt-1 truncate text-sm font-semibold opacity-80">{runnerUp}</div>}
       </div>
     </div>
   );
 }
 
-function roundTitle(t: Tournament, r: Round) {
-  if (r.stage === "knockout" && t.bracket) {
-    const n = t.rounds.filter((x) => x.stage === "knockout" && x.index <= r.index).length - 1;
-    return bracketRoundName(n, bracketRounds(t.bracket));
-  }
-  const n = t.rounds.filter((x) => x.stage === r.stage && x.index <= r.index).length;
-  return r.stage === "group" ? `Group stage · Round ${n}` : `Round ${n}`;
-}
 
 function Matches({
   t,
@@ -173,9 +171,12 @@ function Matches({
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             {roundMatches(t, cur.index)
-              .sort((a, b) => a.court - b.court)
+              .sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court))
               .map((m, i) => (
                 <div key={m.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+                  {matchCaption(t, m) && (
+                    <div className="mb-1.5 text-xs font-bold tracking-widest text-accent uppercase">{matchCaption(t, m)}</div>
+                  )}
                   <CourtCard t={t} m={m} players={players} onScore={canScore ? () => setScoring(m) : undefined} />
                 </div>
               ))}
@@ -270,11 +271,12 @@ function Table({ t, players }: { t: Tournament; players: { id: Id; name: string;
   if (t.format === "teams") return <TeamTable t={t} />;
   return (
     <>
-      {knockoutStarted(t) && (
-        <Section title="Knockout">
-          <Bracket t={t} />
-        </Section>
-      )}
+      {knockoutStarted(t) &&
+        playoffs(t).map((p) => (
+          <Section key={p} title={t.bracketB ? `${p} playoff` : "Knockout"}>
+            <Bracket t={t} playoff={p} />
+          </Section>
+        ))}
       <Section title="Groups">
         <div className="space-y-3">
           {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (

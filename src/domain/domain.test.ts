@@ -12,6 +12,7 @@ import {
   nextRound,
   nextStep,
   pendingPairs,
+  playoffWinner,
   roundMatches,
   setActive,
   setResult,
@@ -168,6 +169,59 @@ describe("groups and knockout", () => {
     const final = t.matches.at(-1)!;
     expect(champion(t)).toBe(final.teamB);
     expect(nextStep(t)).toBe("done");
+  });
+
+  it("sends the rest to a B playoff and plays 3rd place matches", () => {
+    const rng = seeded(11);
+    let t = createTournament(
+      base({
+        format: "groups",
+        players: players(16),
+        groupCount: 2,
+        advancePerGroup: 2,
+        playoffB: true,
+        thirdPlace: true,
+        courts: ["1", "2", "3", "4"],
+      }),
+      rng,
+    );
+    t = startKnockout(playRoundRobin(t, rng), rng);
+    const ko = () => t.matches.filter((m) => m.stage === "knockout");
+    expect(ko().filter((m) => m.playoff === "A")).toHaveLength(2);
+    expect(ko().filter((m) => m.playoff === "B")).toHaveLength(2);
+    const bTeams = new Set(ko().filter((m) => m.playoff === "B").flatMap((m) => [m.teamA, m.teamB]));
+    for (const g of [0, 1]) {
+      const [first, second, third, fourth] = teamStandings(t, g).map((l) => l.id);
+      expect(bTeams.has(first) || bTeams.has(second)).toBe(false);
+      expect(bTeams.has(third) && bTeams.has(fourth)).toBe(true);
+    }
+    // Finals and 3rd place matches for both playoffs in one round.
+    t = nextRound(playRound(t), rng);
+    expect(roundMatches(t, currentRound(t)!.index).filter((m) => m.bronze)).toHaveLength(2);
+    expect(nextStep(t)).toBe("wait");
+    t = playRound(t);
+    expect(nextStep(t)).toBe("done");
+    expect(playoffWinner(t, "A")).toBeDefined();
+    expect(playoffWinner(t, "B")).toBeDefined();
+
+    const ranks = t.teams.map((tm) => playerStats(t.participants.find((p) => p.id === tm.memberIds[0])!.playerId!, [t]).history[0]?.rank);
+    expect(ranks.filter((r) => r !== undefined).sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it("finishes uneven playoffs with byes and no 3rd place match when a semi was a bye", () => {
+    const rng = seeded(12);
+    let t = createTournament(
+      base({ format: "groups", players: players(18), groupCount: 3, advancePerGroup: 1, playoffB: true, thirdPlace: true }),
+      rng,
+    );
+    t = playRoundRobin(t, rng);
+    t = startKnockout(t, rng);
+    expect(t.bracket).toHaveLength(4);
+    expect(t.bracketB).toHaveLength(8);
+    for (let i = 0; i < 10 && nextStep(t) !== "done"; i++) t = nextRound(playRound(t), rng);
+    t = playRound(t);
+    expect(nextStep(t)).toBe("done");
+    expect(t.matches.filter((m) => m.bronze && m.playoff === "A")).toHaveLength(0);
   });
 
   it("gives top seeds the byes", () => {

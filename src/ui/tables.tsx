@@ -1,8 +1,8 @@
 import { bracketEntrants, bracketRoundName, bracketRounds } from "../domain/schedule";
 import { formatResult, outcome } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
-import { champion, participant, team, teamName } from "../domain/tournament";
-import type { Player, Tournament } from "../domain/types";
+import { bracketOf, bronzeMatch, participant, playoffMatches, playoffWinner, team, teamName } from "../domain/tournament";
+import type { Id, Match, Player, Playoff, Tournament } from "../domain/types";
 import { Icon } from "./kit";
 import { Avatar } from "./people";
 
@@ -107,52 +107,65 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
   );
 }
 
-export function Bracket({ t }: { t: Tournament }) {
-  if (!t.bracket) return null;
-  const total = bracketRounds(t.bracket);
-  const winner = champion(t);
+/** `hideWinner` drops the trophy box at the end, for views that show the winner elsewhere. */
+export function Bracket({ t, playoff = "A", hideWinner }: { t: Tournament; playoff?: Playoff; hideWinner?: boolean }) {
+  const bracket = bracketOf(t, playoff);
+  if (!bracket) return null;
+  const total = bracketRounds(bracket);
+  const pm = playoffMatches(t, playoff);
+  const winner = playoffWinner(t, playoff);
+  const bronze = bronzeMatch(t, playoff);
+
+  const box = (m: Match | undefined, a: Id | null | undefined, b: Id | null | undefined, key: string | number) => {
+    const o = m?.result ? outcome(m.result) : undefined;
+    const row = (id: Id | null | undefined, side: "a" | "b") => (
+      <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${o === side ? "font-bold text-accent" : ""}`}>
+        <span className="truncate">{id === null ? "Bye" : id === undefined ? "TBD" : teamName(t, id)}</span>
+        {m?.result && !m.result.walkover && <span className="tabular">{m.result[side]}</span>}
+      </div>
+    );
+    return (
+      <div key={key} className="divide-y divide-line overflow-hidden rounded-xl bg-surface/80 ring-1 ring-line">
+        {row(a, "a")}
+        {row(b, "b")}
+        {m?.result?.sets && m.result.sets.length > 1 && <div className="px-3 py-1 text-right text-[11px] text-mute">{formatResult(m.result)}</div>}
+        {m?.result?.walkover && <div className="px-3 py-1 text-right text-[11px] text-mute">Walkover</div>}
+      </div>
+    );
+  };
+
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-2">
       <div className="flex min-w-max gap-3">
         {Array.from({ length: total }, (_, r) => {
-          const entrants = bracketEntrants(t.bracket!, t.matches, r);
+          const entrants = bracketEntrants(bracket, pm, r);
+          const final = r === total - 1;
           return (
-            <div key={r} className="flex w-56 flex-col">
+            <div key={r} className="flex w-44 flex-col sm:w-56">
               <div className="mb-2 text-xs font-bold tracking-widest text-mute uppercase">{bracketRoundName(r, total)}</div>
               <div className="flex flex-1 flex-col justify-around gap-3">
                 {Array.from({ length: entrants.length / 2 }, (_, slot) => {
-                  const m = t.matches.find((mm) => mm.stage === "knockout" && mm.bracketRound === r && mm.slot === slot);
-                  const o = m?.result ? outcome(m.result) : undefined;
-                  const row = (i: 0 | 1) => {
-                    const id = entrants[slot * 2 + i];
-                    const won = o === (i === 0 ? "a" : "b");
-                    return (
-                      <div className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${won ? "font-bold text-accent" : ""}`}>
-                        <span className="truncate">{id === null ? "Bye" : id === undefined ? "TBD" : teamName(t, id)}</span>
-                        {m?.result && !m.result.walkover && (
-                          <span className="tabular">{i === 0 ? m.result.a : m.result.b}</span>
-                        )}
-                      </div>
-                    );
-                  };
-                  return (
-                    <div key={slot} className="divide-y divide-line overflow-hidden rounded-xl bg-surface/80 ring-1 ring-line">
-                      {row(0)}
-                      {row(1)}
-                      {m?.result?.sets && m.result.sets.length > 1 && <div className="px-3 py-1 text-right text-[11px] text-mute">{formatResult(m.result)}</div>}
-                      {m?.result?.walkover && <div className="px-3 py-1 text-right text-[11px] text-mute">Walkover</div>}
-                    </div>
-                  );
+                  const m = pm.find((mm) => !mm.bronze && mm.bracketRound === r && mm.slot === slot);
+                  // Played matches show who actually played (entrants can't change after a walkover).
+                  return box(m, m?.teamA ?? entrants[slot * 2], m?.teamB ?? entrants[slot * 2 + 1], slot);
                 })}
+                {final && bronze && (
+                  <div>
+                    <div className="mb-1.5 text-xs font-bold tracking-widest text-mute uppercase">3rd place</div>
+                    {box(bronze, bronze.teamA, bronze.teamB, "bronze")}
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
-        {winner && (
+        {winner && !hideWinner && (
           <div className="flex w-44 flex-col justify-center">
             <div className="rounded-2xl bg-ball p-4 text-ball-ink">
               <Icon name="trophy" className="mb-1 size-7" />
-              <div className="text-xs font-bold tracking-widest uppercase opacity-70">Champions</div>
+              <div className="text-xs font-bold tracking-widest uppercase opacity-70">
+                {playoff === "A" ? "Champions" : "B playoff winners"}
+              </div>
               <div className="font-display text-2xl leading-tight font-extrabold uppercase">{teamName(t, winner)}</div>
             </div>
           </div>

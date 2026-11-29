@@ -9,6 +9,7 @@ import {
   roundRobinRound,
   shuffle,
 } from "./schedule";
+import { outcome } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
 import {
   type Format,
@@ -16,6 +17,7 @@ import {
   isTeamFormat,
   type Match,
   type Participant,
+  type Playoff,
   type Result,
   type Round,
   type Scoring,
@@ -36,6 +38,8 @@ export interface NewTournament {
   players: { playerId?: Id; name: string }[];
   groupCount?: number;
   advancePerGroup?: number;
+  playoffB?: boolean;
+  thirdPlace?: boolean;
 }
 
 export function createTournament(input: NewTournament, rng: Rng = Math.random): Tournament {
@@ -67,6 +71,8 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
     matches: [],
     groupCount: input.format === "groups" ? (input.groupCount ?? 1) : undefined,
     advancePerGroup: input.format === "groups" ? (input.advancePerGroup ?? 2) : undefined,
+    playoffB: input.format === "groups" ? input.playoffB : undefined,
+    thirdPlace: input.format === "groups" ? input.thirdPlace : undefined,
     status: "active",
     createdAt: Date.now(),
   };
@@ -128,13 +134,49 @@ export function nextStep(t: Tournament): NextStep {
   }
   if (t.format === "teams") return pendingPairs(t).length ? "round" : "done";
   if (!knockoutStarted(t)) return pendingPairs(t).length ? "round" : "knockout";
-  return champion(t) ? "done" : "round";
+  return playoffs(t).every((p) => playoffDone(t, p)) ? "done" : "round";
 }
 
-export function champion(t: Tournament): Id | undefined {
-  if (!t.bracket) return undefined;
-  const final = bracketEntrants(t.bracket, t.matches, bracketRounds(t.bracket));
+// ---------- playoffs ----------
+
+export const playoffs = (t: Tournament): Playoff[] => (t.bracketB ? ["A", "B"] : t.bracket ? ["A"] : []);
+export const bracketOf = (t: Tournament, p: Playoff) => (p === "A" ? t.bracket : t.bracketB);
+export const playoffMatches = (t: Tournament, p: Playoff) =>
+  t.matches.filter((m) => m.stage === "knockout" && (m.playoff ?? "A") === p);
+
+/** Winner of a playoff's final, once it's decided. */
+export function playoffWinner(t: Tournament, p: Playoff): Id | undefined {
+  const b = bracketOf(t, p);
+  if (!b) return undefined;
+  const final = bracketEntrants(b, playoffMatches(t, p), bracketRounds(b));
   return final.length === 1 ? (final[0] ?? undefined) : undefined;
+}
+
+/** Winner of the A playoff. */
+export const champion = (t: Tournament) => playoffWinner(t, "A");
+
+/** Semi-finals actually played (not byes) in a playoff. */
+function semis(t: Tournament, p: Playoff): Match[] {
+  const b = bracketOf(t, p);
+  if (!b || bracketRounds(b) < 2) return [];
+  return playoffMatches(t, p).filter((m) => !m.bronze && m.bracketRound === bracketRounds(b) - 2);
+}
+
+/** The two semi-final losers, once both semis are decided. Undefined when a semi was a bye. */
+function semiLosers(t: Tournament, p: Playoff): [Id, Id] | undefined {
+  const s = semis(t, p);
+  if (s.length !== 2 || s.some((m) => !m.result)) return undefined;
+  const loser = (m: Match) => (outcome(m.result!) === "a" ? m.teamB : m.teamA);
+  const [x, y] = s.map(loser);
+  return x && y ? [x, y] : undefined;
+}
+
+export const bronzeMatch = (t: Tournament, p: Playoff) => playoffMatches(t, p).find((m) => m.bronze);
+
+function playoffDone(t: Tournament, p: Playoff) {
+  if (!playoffWinner(t, p)) return false;
+  if (!t.thirdPlace || semis(t, p).length < 2) return true;
+  return !!bronzeMatch(t, p)?.result;
 }
 
 // ---------- round generation ----------
@@ -202,24 +244,12 @@ export function nextRound(t: Tournament, rng: Rng = Math.random): Tournament {
     );
   }
 
-  // Knockout: next bracket round, once the previous one is decided.
-  const bracket = t.bracket!;
-  const bracketRound = t.rounds.filter((r) => r.stage === "knockout").length;
-  if (bracketRound >= bracketRounds(bracket)) return t;
-  const entrants = bracketEntrants(bracket, t.matches, bracketRound);
-  if (entrants.some((e) => e === undefined)) return t;
+  // Knockout: each playoff moves to its next bracket round once the previous one is decided.
+  // A and B run side by side; the 3rd place match goes alongside the final.
   const matches: Match[] = [];
   const byes: Id[] = [];
-  for (let slot = 0; slot * 2 < entrants.length; slot++) {
-    const x = entrants[slot * 2];
-    const y = entrants[slot * 2 + 1];
-    if (!x || !y) {
-      if (x || y) byes.push((x ?? y)!);
-      continue;
-    }
-    const m = teamMatch(t, x, y, index, matches.length % courts, "knockout");
-    m.bracketRound = bracketRound;
-    m.slot = slot;
+  const knockoutMatch = (x: Id, y: Id, extra: Partial<Match>) => {
+    const m = { ...teamMatch(t, x, y, index, 0, "knockout"), ...extra };
     const wx = team(t, x)?.withdrawn;
     const wy = team(t, y)?.withdrawn;
     if (wx || wy) {
@@ -227,29 +257,59 @@ export function nextRound(t: Tournament, rng: Rng = Math.random): Tournament {
       m.court = -1;
     }
     matches.push(m);
+  };
+  for (const playoff of playoffs(t)) {
+    const bracket = bracketOf(t, playoff)!;
+    const pm = playoffMatches(t, playoff);
+    const bracketRound = new Set(pm.filter((m) => !m.bronze).map((m) => m.bracketRound)).size;
+    if (bracketRound < bracketRounds(bracket)) {
+      const entrants = bracketEntrants(bracket, pm, bracketRound);
+      if (!entrants.some((e) => e === undefined)) {
+        for (let slot = 0; slot * 2 < entrants.length; slot++) {
+          const x = entrants[slot * 2];
+          const y = entrants[slot * 2 + 1];
+          if (x && y) knockoutMatch(x, y, { playoff, bracketRound, slot });
+          else if (x || y) byes.push((x ?? y)!);
+        }
+      }
+    }
+    const losers = t.thirdPlace && !bronzeMatch(t, playoff) ? semiLosers(t, playoff) : undefined;
+    if (losers) knockoutMatch(losers[0], losers[1], { playoff, bronze: true, bracketRound: bracketRounds(bracket) - 1 });
   }
   if (matches.length === 0) return t;
+  // More matches than courts (A and B playoffs together): the rest wait off court (-1) as "next up".
   let court = 0;
-  for (const m of matches) if (m.court !== -1) m.court = court++ % courts;
+  for (const m of matches) if (m.court !== -1) m.court = court < courts ? court++ : -1;
   return withRound(t, "knockout", byes, matches);
 }
 
-/** Group winners first, then runners-up, … → A1 v B2, B1 v A2 in the first round. */
+/**
+ * Top `advancePerGroup` of each group go to the A playoff, everyone else to the B playoff
+ * (when on). Seeded group winners first, then runners-up, … → A1 v B2, B1 v A2.
+ */
 export function startKnockout(t: Tournament, rng: Rng = Math.random): Tournament {
   const groups = t.groupCount ?? 1;
   const advance = t.advancePerGroup ?? 2;
   const tables = Array.from({ length: groups }, (_, g) =>
     teamStandings(t, g).filter((l) => !team(t, l.id)?.withdrawn),
   );
-  const seeds: Id[] = [];
-  for (let rank = 0; rank < advance; rank++) {
-    for (const table of tables) {
-      const line = table[rank];
-      if (line) seeds.push(line.id);
+  const seedsFor = (from: number, to: number) => {
+    const seeds: Id[] = [];
+    for (let rank = from; rank < to; rank++) {
+      for (const table of tables) {
+        const line = table[rank];
+        if (line) seeds.push(line.id);
+      }
     }
-  }
-  if (seeds.length < 2) return t;
-  return nextRound({ ...t, bracket: buildBracket(seeds) }, rng);
+    return seeds;
+  };
+  const seedsA = seedsFor(0, advance);
+  if (seedsA.length < 2) return t;
+  const seedsB = t.playoffB ? seedsFor(advance, Math.max(...tables.map((tb) => tb.length))) : [];
+  return nextRound(
+    { ...t, bracket: buildBracket(seedsA), bracketB: seedsB.length >= 2 ? buildBracket(seedsB) : undefined },
+    rng,
+  );
 }
 
 /** Throws the current round away and draws it again (only before any score is in). */
