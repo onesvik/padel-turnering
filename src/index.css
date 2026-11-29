@@ -34,9 +34,9 @@
   }
 }
 
-/* Light mode: white lines as the page, court blue as the accent. */
+/* Light mode: white lines as the page, court blue as the accent. Follows the phone unless Settings picks one (data-theme). */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --color-page: #f7f9fb;
     --color-surface: #ffffff;
     --color-ink: #111315;
@@ -48,7 +48,25 @@
     --mesh: rgb(17 19 21 / 0.04);
     --glow-a: rgb(29 90 163 / 0.08);
     --glow-b: rgb(29 90 163 / 0.1);
+    color-scheme: light;
   }
+}
+:root[data-theme="light"] {
+  --color-page: #f7f9fb;
+  --color-surface: #ffffff;
+  --color-ink: #111315;
+  --color-mute: #4f5d6e;
+  --color-line: rgb(17 19 21 / 0.13);
+  --color-glass: rgb(17 19 21 / 0.04);
+  --color-accent: #1d5aa3;
+  --color-loss: #c62828;
+  --mesh: rgb(17 19 21 / 0.04);
+  --glow-a: rgb(29 90 163 / 0.08);
+  --glow-b: rgb(29 90 163 / 0.1);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @layer base {

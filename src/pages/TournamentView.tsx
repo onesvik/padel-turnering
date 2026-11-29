@@ -57,7 +57,16 @@ export function TournamentView() {
         back
         kicker={`${formats[t.format].label} · ${describeScoring(t.scoring)}`}
         title={t.name}
-        actions={<IconButton icon="more" label="Menu" onClick={() => setMenu(true)} />}
+        actions={
+          <>
+            <IconButton
+              icon="tv"
+              label="Open TV view"
+              onClick={() => window.open(`/t/${t.id}/tv`, `tv-${t.id}`, "popup,width=1280,height=720")}
+            />
+            <IconButton icon="more" label="Menu" onClick={() => setMenu(true)} />
+          </>
+        }
       />
 
       <div className="mb-5">

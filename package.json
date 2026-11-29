@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "preview": "vite preview",
+    "start": "vite build && vite preview --port 4173 --strictPort --open",
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "icons": "pwa-assets-generator"

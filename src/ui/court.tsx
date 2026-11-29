@@ -15,11 +15,14 @@ export function CourtCard({
   m,
   players,
   onScore,
+  big,
 }: {
   t: Tournament;
   m: Match;
   players: Player[];
   onScore?: () => void;
+  /** Larger type and avatars for the TV view. */
+  big?: boolean;
 }) {
   const o = m.result ? outcome(m.result) : undefined;
   const photo = (id: string) => players.find((p) => p.id === participant(t, id)?.playerId)?.photo;
@@ -30,21 +33,21 @@ export function CourtCard({
     const lost = o !== undefined && o !== "draw" && o !== side;
     const score = m.result ? (m.result.walkover ? (won ? "W" : "–") : m.result[side]) : undefined;
     return (
-      <div className={`flex items-center gap-3 px-4 py-3 ${lost ? "opacity-55" : ""}`}>
+      <div className={`flex items-center ${big ? "gap-5 px-6 py-5" : "gap-3 px-4 py-3"} ${lost ? "opacity-55" : ""}`}>
         <div className="flex -space-x-2">
           {m[side].map((id) => (
-            <Avatar key={id} name={participant(t, id)?.name ?? "?"} photo={photo(id)} size={34} />
+            <Avatar key={id} name={participant(t, id)?.name ?? "?"} photo={photo(id)} size={big ? 64 : 34} />
           ))}
         </div>
         <div className="min-w-0 flex-1 leading-tight">
           {sideNames(t, m, side).map((n, i) => (
-            <div key={i} className="truncate text-[15px] font-semibold">
+            <div key={i} className={`truncate font-semibold ${big ? "text-2xl" : "text-[15px]"}`}>
               {n}
             </div>
           ))}
         </div>
         <div
-          className={`min-w-11 text-right font-display text-4xl leading-none font-extrabold tabular ${
+          className={`min-w-11 text-right font-display leading-none font-extrabold tabular ${big ? "text-7xl" : "text-4xl"} ${
             won ? "text-ball" : score === undefined ? "text-chalk/40" : ""
           }`}
         >
@@ -71,7 +74,7 @@ export function CourtCard({
         {half("a")}
         <div className="relative flex items-center px-4">
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
-          <span className="mx-3 rounded-full bg-fence px-2.5 py-0.5 text-[11px] font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15">
+          <span className={`mx-3 rounded-full bg-fence font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15 ${big ? "px-4 py-1 text-base" : "px-2.5 py-0.5 text-[11px]"}`}>
             {courtName}
           </span>
           <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { exportBackup, importBackup } from "../data/store";
-import { Button, Card, PageHeader, Section } from "../ui/kit";
+import { Button, Card, PageHeader, Section, Segmented } from "../ui/kit";
+import { getTheme, setTheme, type Theme } from "../ui/theme";
 
 export function Settings() {
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
   const [persisted, setPersisted] = useState<boolean>();
+  const [theme, pickTheme] = useState<Theme>(getTheme);
 
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted);
@@ -24,6 +26,22 @@ export function Settings() {
   return (
     <>
       <PageHeader back title="Settings" />
+
+      <Section title="Look">
+        <Segmented<Theme>
+          value={theme}
+          onChange={(t) => {
+            pickTheme(t);
+            setTheme(t);
+          }}
+          options={[
+            { value: "auto", label: "Auto" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+        />
+        <p className="mt-2 text-xs text-mute">Auto follows your device. Dark usually looks best on a TV.</p>
+      </Section>
 
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">

@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes, useLocation } from "react-router";
+import { GroupEdit } from "./pages/GroupEdit";
 import { NewTournament } from "./pages/NewTournament";
 import { PlayerEdit } from "./pages/PlayerEdit";
 import { PlayerProfile } from "./pages/PlayerProfile";
@@ -6,6 +7,7 @@ import { Players } from "./pages/Players";
 import { Settings } from "./pages/Settings";
 import { Stats } from "./pages/Stats";
 import { TournamentView } from "./pages/TournamentView";
+import { TvView } from "./pages/TvView";
 import { Tournaments } from "./pages/Tournaments";
 import { Icon, type IconName } from "./ui/kit";
 
@@ -18,6 +20,13 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
 export function App() {
   const { pathname } = useLocation();
   const showTabs = tabs.some((t) => t.to === pathname);
+  if (pathname.endsWith("/tv")) {
+    return (
+      <Routes>
+        <Route path="/t/:id/tv" element={<TvView />} />
+      </Routes>
+    );
+  }
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
       <main className={showTabs ? "pb-28" : "pb-10"}>
@@ -29,6 +38,8 @@ export function App() {
           <Route path="/players/new" element={<PlayerEdit />} />
           <Route path="/players/:id" element={<PlayerProfile />} />
           <Route path="/players/:id/edit" element={<PlayerEdit />} />
+          <Route path="/groups/new" element={<GroupEdit />} />
+          <Route path="/groups/:id" element={<GroupEdit />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Tournaments />} />
