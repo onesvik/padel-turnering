@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { getSetting, saveTournament, setSetting, usePlayers } from "../data/store";
+import { deleteTemplate, getSetting, saveTemplate, saveTournament, setSetting, useGroups, usePlayers, useTemplates } from "../data/store";
+import type { Template } from "../domain/presets";
 import { shuffle } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
-import { createTournament } from "../domain/tournament";
+import { createTournament, newId } from "../domain/tournament";
 import { type Format, isTeamFormat, type Scoring } from "../domain/types";
 import { formats, today } from "../ui/formats";
-import { Button, Icon, IconButton, PageHeader, Section, Segmented, Stepper, TextInput } from "../ui/kit";
+import { Button, Icon, IconButton, PageHeader, plural, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
+import { PasteNames } from "../ui/paste";
 import { Avatar, type Pick, PersonPicker } from "../ui/people";
 
 type Kind = Scoring["kind"];
@@ -32,6 +34,13 @@ export function NewTournament() {
   const [groupCount, setGroupCount] = useState(2);
   const [advance, setAdvance] = useState(2);
   const [swapFrom, setSwapFrom] = useState<number>();
+  const [pasting, setPasting] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templateWithPlayers, setTemplateWithPlayers] = useState(true);
+  const [appliedTemplate, setAppliedTemplate] = useState<string>();
+  const groups = useGroups() ?? [];
+  const templates = useTemplates() ?? [];
 
   useEffect(() => {
     void getSetting<string[]>("courts").then((saved) => saved?.length && setCourts(saved));
@@ -102,9 +111,73 @@ export function NewTournament() {
 
   const exclude = new Set(picked.flatMap((p) => (p.playerId ? [p.playerId] : [])));
 
+  const addPicks = (picks: Pick[]) =>
+    setPicked((ps) => [...ps, ...picks.filter((p) => !p.playerId || !ps.some((x) => x.playerId === p.playerId))]);
+  const idsToPicks = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const p = players.find((pl) => pl.id === id);
+      return p ? [{ playerId: p.id, name: p.name }] : [];
+    });
+
+  const applyTemplate = (tpl: Template) => {
+    setFormat(tpl.format);
+    setScoring(tpl.scoring);
+    setCourts(tpl.courts);
+    if (tpl.groupCount) setGroupCount(tpl.groupCount);
+    if (tpl.advancePerGroup) setAdvance(tpl.advancePerGroup);
+    if (tpl.playerIds?.length) setPicked(idsToPicks(tpl.playerIds));
+    setAppliedTemplate(tpl.id);
+  };
+
+  const storeTemplate = async () => {
+    const tpl: Template = {
+      id: newId(),
+      name: templateName.trim(),
+      format,
+      scoring,
+      courts: courts.map((c) => c.trim()),
+      groupCount: format === "groups" ? groupCount : undefined,
+      advancePerGroup: format === "groups" ? advance : undefined,
+      playerIds: templateWithPlayers ? picked.flatMap((p) => (p.playerId ? [p.playerId] : [])) : undefined,
+      createdAt: Date.now(),
+    };
+    await saveTemplate(tpl);
+    setAppliedTemplate(tpl.id);
+    setSavingTemplate(false);
+  };
+
   return (
     <>
       <PageHeader back kicker="New" title="Tournament" />
+
+      {templates.length > 0 && (
+        <Section title="Start from a template">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            {templates.map((tpl) => (
+              <span
+                key={tpl.id}
+                className={`flex shrink-0 items-center rounded-2xl ring-1 transition ${
+                  appliedTemplate === tpl.id ? "bg-accent/10 ring-2 ring-accent" : "bg-surface/60 ring-line"
+                }`}
+              >
+                <button type="button" onClick={() => applyTemplate(tpl)} className="py-2.5 pr-1 pl-4 text-left">
+                  <div className="font-semibold whitespace-nowrap">{tpl.name}</div>
+                  <div className="text-xs whitespace-nowrap text-mute">
+                    {formats[tpl.format].label} · {describeScoring(tpl.scoring)}
+                    {tpl.playerIds?.length ? ` · ${plural(tpl.playerIds.length, "player")}` : ""}
+                  </div>
+                </button>
+                <IconButton
+                  icon="x"
+                  label={`Delete template ${tpl.name}`}
+                  className="mr-1 size-8 text-mute"
+                  onClick={() => confirm(`Delete the template "${tpl.name}"?`) && void deleteTemplate(tpl.id)}
+                />
+              </span>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Name and date">
         <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -235,6 +308,26 @@ export function NewTournament() {
         }
       >
         <PersonPicker players={players} exclude={exclude} onPick={(p) => setPicked((ps) => [...ps, p])} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          {groups.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              onClick={() => addPicks(idsToPicks(g.playerIds))}
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-accent ring-1 ring-accent/40 transition hover:bg-accent/10"
+            >
+              <Icon name="users" className="size-4" /> {g.name}
+              <span className="text-xs font-normal text-mute">{g.playerIds.length}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setPasting(true)}
+            className="rounded-full px-3 py-1.5 text-sm font-semibold text-mute ring-1 ring-line transition hover:text-ink"
+          >
+            Paste names
+          </button>
+        </div>
         {teamMode && picked.length > 1 && (
           <p className="mt-3 text-xs text-mute">Players are paired in order. Tap two players to swap them.</p>
         )}
@@ -278,10 +371,40 @@ export function NewTournament() {
         <div className="mb-2 min-h-5 text-center text-sm">
           {problem ? <span className="text-loss">{problem}</span> : <span className="text-mute">{summary}</span>}
         </div>
-        <Button variant="primary" className="w-full py-4 text-base" disabled={!!problem} onClick={() => void start()}>
-          <Icon name="play" className="size-5" /> Start tournament
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            className="py-4"
+            onClick={() => {
+              setTemplateName(name.trim() || "My setup");
+              setSavingTemplate(true);
+            }}
+          >
+            Save as template
+          </Button>
+          <Button variant="primary" className="flex-1 py-4 text-base" disabled={!!problem} onClick={() => void start()}>
+            <Icon name="play" className="size-5" /> Start tournament
+          </Button>
+        </div>
       </div>
+
+      <PasteNames open={pasting} onClose={() => setPasting(false)} players={players} exclude={exclude} allowGuests onDone={addPicks} />
+
+      <Sheet open={savingTemplate} onClose={() => setSavingTemplate(false)} title="Save template">
+        <p className="mb-3 text-sm text-mute">
+          Saves the format, scoring and courts{format === "groups" ? ", groups" : ""} so you can start the same setup with one tap.
+        </p>
+        <TextInput label="Template name" autoFocus value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
+        {exclude.size > 0 && (
+          <label className="mt-3 flex items-center gap-2 text-sm text-mute">
+            <input type="checkbox" checked={templateWithPlayers} onChange={(e) => setTemplateWithPlayers(e.target.checked)} className="size-4 accent-accent" />
+            Include the {plural(exclude.size, "saved player")}
+            {teamMode ? " and their pairings" : ""}
+          </label>
+        )}
+        <Button variant="primary" className="mt-4 w-full py-3.5" disabled={!templateName.trim()} onClick={() => void storeTemplate()}>
+          Save template
+        </Button>
+      </Sheet>
     </>
   );
 }

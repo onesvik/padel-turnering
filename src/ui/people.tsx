@@ -63,11 +63,14 @@ export function PersonPicker({
   exclude,
   onPick,
   autoFocus,
+  savedOnly,
 }: {
   players: Player[];
   exclude: Set<Id>;
   onPick: (p: Pick) => void;
   autoFocus?: boolean;
+  /** Hide the guest option, e.g. when building a group of saved players. */
+  savedOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -100,11 +103,11 @@ export function PersonPicker({
           e.preventDefault();
           const first = matches[0];
           if (first) pick({ playerId: first.id, name: first.name });
-          else if (name) pick({ name });
+          else if (name) void (savedOnly ? saveNew() : pick({ name }));
         }}
       />
       {name && !exact && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className={`mt-2 grid gap-2 ${savedOnly ? "grid-cols-1" : "grid-cols-2"}`}>
           <button
             type="button"
             onClick={() => void saveNew()}
@@ -113,14 +116,14 @@ export function PersonPicker({
             <span className="block text-[11px] tracking-wider uppercase opacity-80">Save player</span>
             <span className="block truncate">{name}</span>
           </button>
-          <button
+          {!savedOnly && <button
             type="button"
             onClick={() => pick({ name })}
             className="rounded-xl bg-glass px-3 py-2.5 text-left text-sm font-semibold ring-1 ring-line"
           >
             <span className="block text-[11px] tracking-wider text-mute uppercase">Guest, this time only</span>
             <span className="block truncate">{name}</span>
-          </button>
+          </button>}
         </div>
       )}
       {matches.length > 0 && (

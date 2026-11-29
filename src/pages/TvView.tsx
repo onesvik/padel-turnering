@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router";
+import { usePlayers, useTournament } from "../data/store";
+import { bracketRoundName, bracketRounds } from "../domain/schedule";
+import { describeScoring } from "../domain/scoring";
+import { individualStandings, teamStandings } from "../domain/standings";
+import { champion, currentRound, knockoutStarted, participant, roundMatches, teamName } from "../domain/tournament";
+import { isTeamFormat, type Round, type Tournament } from "../domain/types";
+import { RoundClock } from "../ui/clock";
+import { CourtCard } from "../ui/court";
+import { formats } from "../ui/formats";
+import { Icon } from "../ui/kit";
+import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
+
+/** Scales the whole UI with the window, so it reads from across the room. */
+function useTvScale() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const before = html.style.fontSize;
+    html.style.fontSize = "max(16px, 1.25vw)";
+    return () => {
+      html.style.fontSize = before;
+    };
+  }, []);
+}
+
+function roundLabel(t: Tournament, r: Round) {
+  if (r.stage === "knockout" && t.bracket) {
+    const n = t.rounds.filter((x) => x.stage === "knockout" && x.index <= r.index).length - 1;
+    return bracketRoundName(n, bracketRounds(t.bracket));
+  }
+  const n = t.rounds.filter((x) => x.stage === r.stage && x.index <= r.index).length;
+  return r.stage === "group" ? `Group stage · Round ${n}` : `Round ${n}`;
+}
+
+function winnerName(t: Tournament) {
+  if (t.format === "groups") {
+    const c = champion(t);
+    return c && teamName(t, c);
+  }
+  if (t.status !== "finished") return undefined;
+  if (t.format === "teams") {
+    const top = teamStandings(t)[0];
+    return top?.played ? teamName(t, top.id) : undefined;
+  }
+  const top = individualStandings(t)[0];
+  return top?.played ? participant(t, top.id)?.name : undefined;
+}
+
+/** Big-screen view for a TV: open it in its own window, drag it to the TV and go fullscreen. */
+export function TvView() {
+  const { id } = useParams();
+  const t = useTournament(id);
+  const players = usePlayers() ?? [];
+  const [full, setFull] = useState(false);
+  useTvScale();
+
+  useEffect(() => {
+    const onChange = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  if (!t) return null;
+  const cur = currentRound(t);
+  const matches = cur ? roundMatches(t, cur.index).sort((a, b) => a.court - b.court) : [];
+  const winner = winnerName(t);
+  const byes = cur?.byes.map((bid) => (isTeamFormat(t.format) ? teamName(t, bid) : participant(t, bid)?.name)).join(", ");
+  const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+
+  return (
+    <div className="fixed inset-0 flex flex-col overflow-hidden p-6" onDoubleClick={toggleFull}>
+      <header className="mb-5 flex items-end gap-6">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-bold tracking-[0.2em] text-accent uppercase">
+            {formats[t.format].label} · {describeScoring(t.scoring)}
+          </div>
+          <h1 className="truncate font-display text-6xl leading-none font-extrabold uppercase">{t.name}</h1>
+        </div>
+        {cur && !winner && (
+          <div className="text-right font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundLabel(t, cur)}</div>
+        )}
+        {!full && (
+          <button
+            type="button"
+            onClick={toggleFull}
+            className="flex items-center gap-2 rounded-xl bg-glass px-3 py-2 text-sm font-semibold text-mute ring-1 ring-line hover:text-ink"
+          >
+            <Icon name="expand" className="size-4" /> Fullscreen
+          </button>
+        )}
+      </header>
+
+      {winner && (
+        <div className="mb-5 flex items-center gap-5 rounded-3xl bg-ball px-6 py-5 text-ball-ink">
+          <Icon name="trophy" className="size-14" />
+          <div className="min-w-0">
+            <div className="text-sm font-bold tracking-[0.2em] uppercase opacity-70">{t.format === "groups" ? "Champions" : "Winner"}</div>
+            <div className="truncate font-display text-6xl leading-none font-extrabold uppercase">{winner}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-6">
+        <section className="flex min-h-0 flex-col">
+          {cur && t.scoring.kind === "time" && t.status === "active" && <RoundClock round={cur} minutes={t.scoring.minutes} />}
+          <div className={`grid content-start gap-4 ${matches.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+            {matches.map((m) => (
+              <CourtCard key={m.id} t={t} m={m} players={players} big />
+            ))}
+          </div>
+          {byes && (
+            <p className="mt-4 text-lg text-mute">
+              <span className="font-semibold text-ink">{cur?.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span> {byes}
+            </p>
+          )}
+        </section>
+
+        <section className="min-h-0 overflow-hidden">
+          <h2 className="mb-2 text-sm font-bold tracking-[0.18em] text-mute uppercase">
+            {knockoutStarted(t) ? "Knockout" : "Standings"}
+          </h2>
+          {t.format === "americano" || t.format === "mexicano" ? (
+            <IndividualTable t={t} players={players} />
+          ) : t.format === "teams" ? (
+            <TeamTable t={t} />
+          ) : knockoutStarted(t) ? (
+            <Bracket t={t} />
+          ) : (
+            <div className="space-y-3">
+              {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (
+                <TeamTable key={g} t={t} group={g} cutoff={t.advancePerGroup} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

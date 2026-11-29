@@ -7,8 +7,23 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
 - **Players:** saved profiles with photo, nickname and playing hand
 - **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard
+- **Presets:** player groups ("Thursday crew") and tournament templates (format, scoring, courts, players)
+- **Paste or upload names:** comma- or line-separated, or a `.txt` file; known names match saved players
+- **TV view:** a big-screen window with courts, clock and standings that updates live
+- **Light and dark:** follows the device, or pick one in Settings
 
 Americano and Mexicano rank by average points per match, so players who sit out or join late aren't penalised.
+
+## Run it on your Mac
+
+```sh
+pnpm install
+pnpm start      # builds and opens http://localhost:4173
+```
+
+In Chrome or Edge, use "Install Padel Night" in the address bar to get it as a Mac app. It keeps working offline. Data stays in that browser on this Mac, so keep using the same browser and address.
+
+**On a TV:** connect the TV by HDMI or AirPlay as an extended display. In a tournament, press the TV button at the top, drag the new window to the TV and press Fullscreen (or double-click). Scores you enter in the main window show up on the TV straight away.
 
 ## Develop
 
