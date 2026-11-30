@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { estimate } from "./plan";
 import { buildBracket, seeded } from "./schedule";
 import { outcome, resultFromSets, validate } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
@@ -398,5 +399,47 @@ describe("B playoff with a single team left", () => {
     const lastOfA = teamStandings(t, 0)[2]!.id;
     expect(t.bracket).toContain(lastOfA);
     expect(t.bracket!.filter(Boolean)).toHaveLength(5);
+  });
+});
+
+describe("setup estimate", () => {
+  it("counts rounds for the 16-team day", () => {
+    const plan = estimate({ format: "groups", entrants: 16, courts: 4, groupCount: 2, advancePerGroup: 4, playoffs: "AB", thirdPlace: true });
+    expect(plan.groupSizes).toEqual([8, 8]);
+    expect(plan.groupRounds).toBe(14); // full round robin; stopping after 8 is up to you
+    expect(plan.playoffRounds).toBe(4); // quarters (8 matches = 2 rounds), semis, finals + 3rd place
+  });
+
+  it("handles byes and a lone B team", () => {
+    expect(estimate({ format: "groups", entrants: 9, courts: 2, groupCount: 2, advancePerGroup: 4, playoffs: "AB" }).playoffRounds).toBe(
+      // 9 teams: A gets 8 + the lone B team = 9 → bracket of 16 with one first-round match.
+      1 + 2 + 1 + 1,
+    );
+    expect(estimate({ format: "teams", entrants: 6, courts: 2 }).groupRounds).toBe(8);
+  });
+});
+
+describe("team mexicano", () => {
+  it("pairs fixed teams by the table after the first round", () => {
+    const rng = seeded(51);
+    let t = createTournament(base({ format: "teamMexicano", players: players(8), courts: ["1", "2"] }), rng);
+    expect(roundMatches(t, 0)).toHaveLength(2);
+    const [m1, m2] = roundMatches(t, 0) as [Match, Match];
+    t = setResult(t, m1.id, { a: 6, b: 1 });
+    t = setResult(t, m2.id, { a: 4, b: 3 });
+    t = nextRound(t, rng);
+    const [top, second] = teamStandings({ ...t, matches: t.matches.filter((m) => m.round === 0) }).map((l) => l.id);
+    const first = roundMatches(t, 1)[0]!;
+    expect(new Set([first.teamA, first.teamB])).toEqual(new Set([top, second]));
+    expect(nextStep(playRound(t))).toBe("round");
+  });
+});
+
+describe("groups without playoffs", () => {
+  it("is done when the round robin is", () => {
+    const rng = seeded(52);
+    let t = createTournament(base({ format: "groups", players: players(8), groupCount: 1, noPlayoffs: true }), rng);
+    t = playRoundRobin(t, rng);
+    expect(nextStep(t)).toBe("done");
   });
 });

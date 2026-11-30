@@ -2,7 +2,7 @@ import { bracketEntrants, bracketRounds } from "./schedule";
 import { outcome } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
 import { bronzeMatch, champion, playoffMatches } from "./tournament";
-import { type Id, isTeamFormat, type Match, type Side, type Tournament } from "./types";
+import { type Id, isLeague, isTeamFormat, type Match, type Side, type Tournament } from "./types";
 
 /** Saved players by id; guests by name, so they still show up as partners. */
 export type PersonKey = string;
@@ -84,7 +84,7 @@ function finishRank(t: Tournament, pids: Set<Id>): number | undefined {
     ]),
   );
   t.teams.forEach((tm) => tm.memberIds.some((id) => pids.has(id)) && teamIds.add(tm.id));
-  if (t.format === "teams") {
+  if (isLeague(t.format)) {
     const i = teamStandings(t).findIndex((l) => teamIds.has(l.id));
     return i === -1 ? undefined : i + 1;
   }

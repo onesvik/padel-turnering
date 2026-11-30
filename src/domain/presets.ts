@@ -19,6 +19,7 @@ export interface Template {
   advancePerGroup?: number;
   playoffB?: boolean;
   thirdPlace?: boolean;
+  noPlayoffs?: boolean;
   playerIds?: Id[];
   createdAt: number;
 }

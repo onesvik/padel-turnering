@@ -5,9 +5,10 @@ import { backupTournament } from "../data/backup";
 import type { Template } from "../domain/presets";
 import { shuffle } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
+import { estimate, formatDuration } from "../domain/plan";
 import { createTournament, newId } from "../domain/tournament";
 import { type Format, isTeamFormat, type Scoring } from "../domain/types";
-import { formats, today } from "../ui/formats";
+import { formatFor, formats, type Structure, structureOf, structures, today } from "../ui/formats";
 import { Button, Icon, IconButton, PageHeader, plural, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
 import { PasteNames } from "../ui/paste";
 import { Avatar, type Pick, PersonPicker } from "../ui/people";
@@ -28,14 +29,18 @@ export function NewTournament() {
   const players = usePlayers() ?? [];
   const [name, setName] = useState(defaultName);
   const [date, setDate] = useState(today);
-  const [format, setFormat] = useState<Format>("americano");
+  const [structure, setStructure] = useState<Structure>("americano");
+  const [fixed, setFixed] = useState(false);
+  const format: Format = formatFor(structure, fixed);
+  type Playoffs = "none" | "A" | "AB";
+  const [playoffs, setPlayoffs] = useState<Playoffs>("AB");
   const [scoring, setScoring] = useState<Scoring>(defaults.points);
   const [courts, setCourts] = useState<string[]>(["Court 1", "Court 2"]);
   const [picked, setPicked] = useState<Pick[]>([]);
   const [groupCount, setGroupCount] = useState(2);
   const [advance, setAdvance] = useState(2);
-  const [playoffB, setPlayoffB] = useState(true);
   const [thirdPlace, setThirdPlace] = useState(true);
+  const playoffB = playoffs === "AB";
   const [swapFrom, setSwapFrom] = useState<number>();
   const [pasting, setPasting] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -64,16 +69,28 @@ export function NewTournament() {
     if (teamCount < 2) return "Add at least 2 teams";
     if (format === "groups") {
       if (teamCount < groupCount * 2) return `${groupCount} groups need at least ${groupCount * 2} teams`;
-      if (groupCount * advance < 2) return "At least 2 teams must go through to the A playoff";
-      if (advance > Math.floor(teamCount / groupCount)) return "More teams go through than there are in a group";
+      if (playoffs !== "none" && groupCount * advance < 2) return "At least 2 teams must go through to the A playoff";
+      if (playoffs !== "none" && advance > Math.floor(teamCount / groupCount)) return "More teams go through than there are in a group";
     }
     return undefined;
-  }, [name, courts, teamMode, picked.length, teamCount, format, groupCount, advance]);
+  }, [name, courts, teamMode, picked.length, teamCount, format, groupCount, advance, playoffs]);
 
   const summary = useMemo(() => {
+    const minutes = scoring.kind === "time" ? scoring.minutes : undefined;
+    const time = (rounds: number) => (minutes ? ` ≈ ${formatDuration(rounds * minutes)} of play` : "");
     if (teamMode) {
+      if (teamCount < 2) return "";
       const perRound = Math.min(courts.length, Math.floor(teamCount / 2));
-      return teamCount >= 2 ? `${teamCount} teams · up to ${perRound} match${perRound === 1 ? "" : "es"} per round` : "";
+      const plan = estimate({ format, entrants: teamCount, courts: courts.length, groupCount, advancePerGroup: advance, playoffs, thirdPlace });
+      if (format === "teams") return `${teamCount} teams · ${plan.groupRounds} rounds for everyone to meet${time(plan.groupRounds ?? 0)}`;
+      if (format === "groups") {
+        const groupPart = `groups of ${plan.groupSizes?.join("/")} · full round robin ${plan.groupRounds} rounds`;
+        const total = (plan.groupRounds ?? 0) + (plan.playoffRounds ?? 0);
+        return playoffs === "none"
+          ? `${teamCount} teams · ${groupPart}${time(total)}`
+          : `${teamCount} teams · ${groupPart} + playoffs ${plan.playoffRounds} rounds${time(total)}. Start the playoffs earlier to finish sooner.`;
+      }
+      return `${teamCount} teams · ${perRound} match${perRound === 1 ? "" : "es"} per round${minutes ? `, ${minutes} min each` : ""} · play as many rounds as you like`;
     }
     if (picked.length < 4) return "";
     const playing = Math.min(courts.length, Math.floor(picked.length / 4)) * 4;
@@ -81,7 +98,7 @@ export function NewTournament() {
     return out === 0
       ? `${picked.length} players · everyone plays every round`
       : `${picked.length} players · ${out} sit${out === 1 ? "s" : ""} out each round, taking turns`;
-  }, [teamMode, courts.length, teamCount, picked.length]);
+  }, [teamMode, courts.length, teamCount, picked.length, format, groupCount, advance, playoffs, thirdPlace, scoring]);
 
   const start = async () => {
     const t = createTournament({
@@ -95,6 +112,7 @@ export function NewTournament() {
       advancePerGroup: format === "groups" ? advance : undefined,
       playoffB: format === "groups" ? playoffB : undefined,
       thirdPlace: format === "groups" ? thirdPlace : undefined,
+      noPlayoffs: format === "groups" && playoffs === "none",
     });
     await saveTournament(t);
     void backupTournament(t, "started");
@@ -125,14 +143,22 @@ export function NewTournament() {
       return p ? [{ playerId: p.id, name: p.name }] : [];
     });
 
+  const pickStructure = (s: Structure) => {
+    setStructure(s);
+    // Groups + playoffs needs fixed pairs to play the playoffs.
+    if (s === "groups") setFixed(true);
+  };
+
   const applyTemplate = (tpl: Template) => {
-    setFormat(tpl.format);
+    const parts = structureOf(tpl.format);
+    setStructure(parts.structure);
+    setFixed(parts.fixed);
     setScoring(tpl.scoring);
     setCourts(tpl.courts);
     if (tpl.groupCount) setGroupCount(tpl.groupCount);
     if (tpl.advancePerGroup) setAdvance(tpl.advancePerGroup);
     if (tpl.format === "groups") {
-      setPlayoffB(tpl.playoffB ?? false);
+      setPlayoffs(tpl.noPlayoffs ? "none" : tpl.playoffB ? "AB" : "A");
       setThirdPlace(tpl.thirdPlace ?? false);
     }
     if (tpl.playerIds?.length) setPicked(idsToPicks(tpl.playerIds));
@@ -150,6 +176,7 @@ export function NewTournament() {
       advancePerGroup: format === "groups" ? advance : undefined,
       playoffB: format === "groups" ? playoffB : undefined,
       thirdPlace: format === "groups" ? thirdPlace : undefined,
+      noPlayoffs: format === "groups" && playoffs === "none" ? true : undefined,
       playerIds: templateWithPlayers ? picked.flatMap((p) => (p.playerId ? [p.playerId] : [])) : undefined,
       createdAt: Date.now(),
     };
@@ -199,48 +226,81 @@ export function NewTournament() {
       </Section>
 
       <Section title="Format">
-        <div className="grid grid-cols-2 gap-2">
-          {(Object.keys(formats) as Format[]).map((f) => (
+        <div className="grid grid-cols-3 gap-2">
+          {(Object.keys(structures) as Structure[]).map((f) => (
             <button
               key={f}
               type="button"
-              onClick={() => setFormat(f)}
-              className={`rounded-2xl p-3.5 text-left ring-1 transition ${
-                f === format ? "bg-accent/12 ring-2 ring-accent" : "bg-surface/60 ring-line hover:bg-surface"
+              onClick={() => pickStructure(f)}
+              className={`rounded-2xl p-3 text-left ring-1 transition ${
+                f === structure ? "bg-accent/12 ring-2 ring-accent" : "bg-surface/60 ring-line hover:bg-surface"
               }`}
             >
-              <div className={`font-display text-xl leading-tight font-extrabold uppercase ${f === format ? "text-accent" : ""}`}>
-                {formats[f].label}
+              <div className={`font-display text-lg leading-tight font-extrabold uppercase ${f === structure ? "text-accent" : ""}`}>
+                {structures[f].label}
               </div>
-              <div className="mt-1 text-xs leading-snug text-mute">{formats[f].blurb}</div>
+              <div className="mt-1 text-xs leading-snug text-mute">{structures[f].blurb}</div>
             </button>
           ))}
         </div>
-        {format === "groups" && (
-          <div className="mt-3 grid grid-cols-2 gap-3 rounded-2xl bg-surface/60 p-3.5 ring-1 ring-line">
+      </Section>
+
+      <Section title="Partners" aside={<span className="text-xs text-accent">{formats[format].label}</span>}>
+        <Segmented<"fixed" | "rotating">
+          value={fixed ? "fixed" : "rotating"}
+          onChange={(v) => structure !== "groups" && setFixed(v === "fixed")}
+          options={[
+            { value: "fixed", label: "Fixed partners" },
+            { value: "rotating", label: structure === "groups" ? "Rotating · coming later" : "New partner each round" },
+          ]}
+        />
+        <p className="mt-2 text-xs text-mute">{formats[format].blurb}</p>
+      </Section>
+
+      {structure === "groups" && (
+        <Section title="Groups and playoffs">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl bg-surface/60 p-3.5 ring-1 ring-line">
             <div>
               <div className="mb-1.5 text-xs font-semibold text-mute">Groups</div>
               <Stepper value={groupCount} onChange={setGroupCount} min={1} max={8} />
             </div>
-            <div>
-              <div className="mb-1.5 text-xs font-semibold text-mute">To A playoff per group</div>
-              <Stepper value={advance} onChange={setAdvance} min={1} max={8} />
+            {playoffs !== "none" && (
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-mute">To A playoff per group</div>
+                <Stepper value={advance} onChange={setAdvance} min={1} max={8} />
+              </div>
+            )}
+            <div className="col-span-2">
+              <div className="mb-1.5 text-xs font-semibold text-mute">Playoffs</div>
+              <Segmented<Playoffs>
+                value={playoffs}
+                onChange={setPlayoffs}
+                options={[
+                  { value: "none", label: "None" },
+                  { value: "A", label: "A only" },
+                  { value: "AB", label: "A + B" },
+                ]}
+              />
+              <p className="mt-1.5 text-xs text-mute">
+                {playoffs === "none"
+                  ? "The group tables are the final result."
+                  : playoffs === "A"
+                    ? `The top ${advance} of each group play the playoff.`
+                    : `The top ${advance} of each group play the A playoff, everyone else the B playoff.`}
+              </p>
             </div>
-            {[
-              { on: playoffB, set: setPlayoffB, label: "B playoff for the rest", hint: "Everyone not in the A playoff plays their own bracket." },
-              { on: thirdPlace, set: setThirdPlace, label: "3rd place match", hint: "Semi-final losers play for bronze." },
-            ].map((o) => (
-              <label key={o.label} className="col-span-2 flex cursor-pointer items-start gap-3">
-                <input type="checkbox" checked={o.on} onChange={(e) => o.set(e.target.checked)} className="mt-0.5 size-5 accent-accent" />
+            {playoffs !== "none" && (
+              <label className="col-span-2 flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)} className="mt-0.5 size-5 accent-accent" />
                 <span>
-                  <span className="block text-sm font-semibold">{o.label}</span>
-                  <span className="block text-xs text-mute">{o.hint}</span>
+                  <span className="block text-sm font-semibold">3rd place match</span>
+                  <span className="block text-xs text-mute">Semi-final losers play for bronze.</span>
                 </span>
               </label>
-            ))}
+            )}
           </div>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section title="Scoring" aside={<span className="text-xs text-accent">{describeScoring(scoring)}</span>}>
         <Segmented<Kind>

@@ -2,7 +2,7 @@
 
 A phone-first web app for running padel tournaments. Install it from the browser ("Add to Home Screen") and it works offline courtside.
 
-- **Formats:** Americano, Mexicano, fixed teams round robin, groups + knockout
+- **Formats:** pick Americano, Mexicano or Groups + playoffs, then fixed partners or a new partner each round (Team Americano, Team Mexicano; groups always use fixed partners). Groups + playoffs: any number of groups, playoffs none, A only or A + B, optional 3rd place match. The setup shows an estimate of rounds and playing time
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
 - **Players:** saved profiles with photo, nickname and playing hand
