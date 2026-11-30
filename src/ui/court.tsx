@@ -57,7 +57,8 @@ export function CourtCard({
   onOpen?: () => void;
   /** Saves the score being picked, so other screens (the TV) follow along. */
   onLive?: (live: { a: number; b: number } | undefined) => void;
-  onSave?: (result: Result) => void;
+  /** Return false to keep the picker open (e.g. the organizer cancelled a confirmation). */
+  onSave?: (result: Result) => boolean | void;
   /** Larger type and avatars for the TV view. */
   big?: boolean;
 }) {
@@ -70,7 +71,7 @@ export function CourtCard({
   const level = draft.a === draft.b;
   const o = !picking && m.result ? outcome(m.result) : undefined;
   const photo = (id: string) => players.find((p) => p.id === participant(t, id)?.playerId)?.photo;
-  const courtName = m.court >= 0 ? t.courts[m.court] : m.result?.walkover ? "Walkover" : "Next up";
+  const courtName = (m.court >= 0 ? t.courts[m.court] : undefined) ?? (m.result?.walkover ? "Walkover" : "Next up");
   const error = picking ? validate(t.scoring, draft) : undefined;
   const needsPick = picking && level && knockout && !decider;
   const max = quickMax(t.scoring);
@@ -88,8 +89,8 @@ export function CourtCard({
     onLive?.(undefined);
   };
   const save = () => {
-    onSave?.(level && decider && decider !== "draw" ? { ...draft, winner: decider } : { ...draft });
-    setPicking(false);
+    const saved = onSave?.(level && decider && decider !== "draw" ? { ...draft, winner: decider } : { ...draft });
+    if (saved !== false) setPicking(false);
   };
 
   const quarter = (id: string, side: Side) => {
@@ -287,7 +288,7 @@ export function ScoreSheet({
   onSave: (result: Result | undefined) => void;
 }) {
   return (
-    <Sheet open={!!m} onClose={onClose} title={m && m.court >= 0 ? t.courts[m.court] : "Next up"}>
+    <Sheet open={!!m} onClose={onClose} title={(m && m.court >= 0 ? t.courts[m.court] : undefined) ?? "Next up"}>
       {m && <ScoreForm key={m.id} t={t} m={m} onSave={onSave} />}
     </Sheet>
   );
