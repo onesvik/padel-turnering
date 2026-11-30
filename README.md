@@ -26,6 +26,8 @@ pnpm start      # builds and opens http://localhost:4173
 
 In Chrome or Edge, use "Install Padel Night" in the address bar to get it as a Mac app. It keeps working offline. Data stays in that browser on this Mac, so keep using the same browser and address.
 
+**Backups:** while `pnpm start` runs, the app writes a copy of each tournament to `backups/` when it starts, at every new round, when the playoffs start, when it ends and before it's deleted, plus players, groups and templates whenever they change (latest 50 per tournament, 20 for players). Settings → Backups on this Mac lists them with Restore. To keep them elsewhere, e.g. iCloud Drive: `PADEL_BACKUP_DIR=~/Library/Mobile\ Documents/com~apple~CloudDocs/Padel pnpm start`.
+
 **On a TV:** connect the TV by HDMI or AirPlay as an extended display. In a tournament, press the TV button at the top, drag the new window to the TV and press Fullscreen (or double-click). Scores you enter in the main window show up on the TV straight away.
 
 ## Develop

@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import type { PlayerGroup, Template } from "../domain/presets";
 import type { Id, Player, Tournament } from "../domain/types";
+import { backupLibrarySoon, backupMilestone } from "./backup";
 import { db } from "./db";
 
 export const usePlayers = () =>
@@ -20,8 +21,15 @@ export const useTournaments = () =>
 export const useTournament = (id: Id | undefined) =>
   useLiveQuery(() => (id ? db.tournaments.get(id) : undefined), [id]);
 
-export const savePlayer = (p: Player) => db.players.put(p);
-export const deletePlayer = (id: Id) => db.players.delete(id);
+// Library changes are also copied to the Mac's backup folder.
+const withLibraryBackup = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) => async (...args: A) => {
+  const r = await fn(...args);
+  backupLibrarySoon();
+  return r;
+};
+
+export const savePlayer = withLibraryBackup((p: Player) => db.players.put(p));
+export const deletePlayer = withLibraryBackup((id: Id) => db.players.delete(id));
 export const saveTournament = (t: Tournament) => db.tournaments.put(t);
 
 export async function deleteTournament(id: Id) {
@@ -39,6 +47,7 @@ export async function saveWithUndo(previous: Tournament, next: Tournament) {
     if (ids.length > keepVersions) await db.history.bulkDelete(ids.slice(0, ids.length - keepVersions));
     await db.tournaments.put(next);
   });
+  backupMilestone(previous, next);
 }
 
 /** Puts back the version before the last change. */
@@ -58,10 +67,10 @@ const byName = <T extends { name: string }>(xs: T[]) => xs.sort((a, b) => a.name
 export const useGroups = () => useLiveQuery(() => db.groups.toArray().then(byName), []);
 export const useGroup = (id: Id | undefined) => useLiveQuery(() => (id ? db.groups.get(id) : undefined), [id]);
 export const useTemplates = () => useLiveQuery(() => db.templates.toArray().then(byName), []);
-export const saveGroup = (g: PlayerGroup) => db.groups.put(g);
-export const deleteGroup = (id: Id) => db.groups.delete(id);
-export const saveTemplate = (t: Template) => db.templates.put(t);
-export const deleteTemplate = (id: Id) => db.templates.delete(id);
+export const saveGroup = withLibraryBackup((g: PlayerGroup) => db.groups.put(g));
+export const deleteGroup = withLibraryBackup((id: Id) => db.groups.delete(id));
+export const saveTemplate = withLibraryBackup((t: Template) => db.templates.put(t));
+export const deleteTemplate = withLibraryBackup((id: Id) => db.templates.delete(id));
 
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   return (await db.settings.get(key))?.value as T | undefined;

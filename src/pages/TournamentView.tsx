@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { backupTournament } from "../data/backup";
 import { deleteTournament, savePlayer, saveTournament, saveWithUndo, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
@@ -644,8 +645,10 @@ function Menu({
           variant="danger"
           icon="trash"
           onClick={() => {
-            if (!confirm(`Delete "${t.name}"? Its results disappear from everyone's stats. This can't be undone.`)) return;
-            void deleteTournament(t.id).then(() => navigate("/", { replace: true }));
+            if (!confirm(`Delete "${t.name}"? Its results disappear from everyone's stats. A copy is kept in the backups on this Mac.`)) return;
+            void backupTournament(t, "before delete")
+              .then(() => deleteTournament(t.id))
+              .then(() => navigate("/", { replace: true }));
           }}
         >
           Delete tournament

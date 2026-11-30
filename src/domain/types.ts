@@ -4,6 +4,7 @@ export interface Player {
   id: Id;
   name: string;
   nickname?: string;
+  email?: string;
   /** Resized JPEG as a data URL. */
   photo?: string;
   hand?: "left" | "right";

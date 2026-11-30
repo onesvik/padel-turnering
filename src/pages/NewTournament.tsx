@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { deleteTemplate, getSetting, saveTemplate, saveTournament, setSetting, useGroups, usePlayers, useTemplates } from "../data/store";
+import { backupTournament } from "../data/backup";
 import type { Template } from "../domain/presets";
 import { shuffle } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
@@ -96,6 +97,7 @@ export function NewTournament() {
       thirdPlace: format === "groups" ? thirdPlace : undefined,
     });
     await saveTournament(t);
+    void backupTournament(t, "started");
     await setSetting("courts", t.courts);
     navigate(`/t/${t.id}`, { replace: true });
   };

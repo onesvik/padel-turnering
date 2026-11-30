@@ -15,6 +15,7 @@ export function PlayerEdit() {
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
+  const [email, setEmail] = useState("");
   const [hand, setHand] = useState<Hand>("");
   const [photo, setPhoto] = useState<string>();
   const [error, setError] = useState<string>();
@@ -23,6 +24,7 @@ export function PlayerEdit() {
     if (!existing) return;
     setName(existing.name);
     setNickname(existing.nickname ?? "");
+    setEmail(existing.email ?? "");
     setHand(existing.hand ?? "");
     setPhoto(existing.photo);
   }, [existing]);
@@ -35,6 +37,7 @@ export function PlayerEdit() {
       createdAt: existing?.createdAt ?? Date.now(),
       name: name.trim(),
       nickname: nickname.trim() || undefined,
+      email: email.trim() || undefined,
       hand: hand || undefined,
       photo,
     };
@@ -82,6 +85,15 @@ export function PlayerEdit() {
         <div className="space-y-3">
           <TextInput label="Name" value={name} autoFocus={!existing} onChange={(e) => setName(e.target.value)} />
           <TextInput label="Nickname" value={nickname} placeholder="Optional" onChange={(e) => setNickname(e.target.value)} />
+          <TextInput
+            label="Email"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            value={email}
+            placeholder="Optional"
+            onChange={(e) => setEmail(e.target.value)}
+          />
           <div>
             <span className="mb-1.5 block text-xs font-semibold tracking-wider text-mute uppercase">Plays</span>
             <Segmented<Hand>
