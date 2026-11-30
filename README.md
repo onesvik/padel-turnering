@@ -17,6 +17,21 @@ A phone-first web app for running padel tournaments. Install it from the browser
 
 Americano and Mexicano rank by average points per match, so players who sit out or join late aren't penalised.
 
+## Run it on another machine
+
+Needs Node 22.12 or newer and pnpm (`corepack enable` sets up the right pnpm version).
+
+```sh
+git clone https://github.com/onesvik/padel-turnering.git
+cd padel-turnering
+pnpm install
+pnpm start
+```
+
+Each machine keeps its own data in its own browser; move it with Settings → Download backup / Restore from backup.
+
+**From other devices on the same network:** run `pnpm start:lan` on the host and open the `Network:` address it prints (e.g. `http://192.168.1.20:4173`). Each device still has its own data, so this is for trying it out, not for sharing one tournament. Installing as an app needs https, so on other devices it runs in the browser tab.
+
 ## Run it on your Mac
 
 ```sh
