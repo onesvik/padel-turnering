@@ -122,12 +122,16 @@ function ScoreForm({ t, m, onSave }: { t: Tournament; m: Match; onSave: (r: Resu
     m.result?.sets ?? Array.from({ length: scoring.kind === "sets" ? scoring.bestOf : 0 }, () => [0, 0]),
   );
   const [side, setSide] = useState<Side>("a");
+  const [decider, setDecider] = useState<Side | "draw">(m.result?.winner ?? "draw");
   const teamFormat = m.teamA !== undefined;
+  const knockout = m.stage === "knockout";
 
-  const result: Result = scoring.kind === "sets" ? resultFromSets(sets) : { a, b };
+  // A level score is a draw unless the organizer picks a winner (always required in a knockout).
+  const base: Result = scoring.kind === "sets" ? resultFromSets(sets) : { a, b };
+  const level = outcome(base) === "draw";
+  const result: Result = level && decider !== "draw" ? { ...base, winner: decider } : base;
   const error =
-    validate(scoring, result) ??
-    (m.stage === "knockout" && outcome(result) === "draw" ? "A knockout match needs a winner" : undefined);
+    validate(scoring, base) ?? (knockout && outcome(result) === "draw" ? "Level score: pick who won" : undefined);
   const names = (s: Side) => sideNames(t, m, s).join(" & ");
 
   return (
@@ -138,6 +142,27 @@ function ScoreForm({ t, m, onSave }: { t: Tournament; m: Match; onSave: (r: Resu
         <PointsInput scoring={scoring} a={a} b={b} setA={setA} setB={setB} side={side} setSide={setSide} names={names} />
       )}
 
+      {level && !validate(scoring, base) && (
+        <div className="mt-4 rounded-2xl bg-page/40 p-3 ring-1 ring-line">
+          <div className="mb-2 text-xs font-semibold tracking-wider text-mute uppercase">
+            Level score{knockout ? ": who won?" : ""}
+          </div>
+          <div className={`grid gap-2 ${knockout ? "grid-cols-2" : "grid-cols-3"}`}>
+            {(knockout ? (["a", "b"] as const) : (["draw", "a", "b"] as const)).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDecider(d)}
+                className={`min-w-0 rounded-xl px-2 py-2.5 text-sm font-semibold ring-1 transition ${
+                  decider === d ? "bg-ink text-page ring-ink" : "bg-glass ring-line hover:bg-ink/10"
+                }`}
+              >
+                <span className="block truncate">{d === "draw" ? "Draw" : `${names(d)} won`}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-4 min-h-5 text-center text-sm text-loss">{error}</div>
       <div className="mt-2 flex gap-2">
         {m.result && (

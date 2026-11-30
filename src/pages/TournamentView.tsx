@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { deleteTournament, savePlayer, saveTournament, usePlayers, useTournament } from "../data/store";
+import { deleteTournament, savePlayer, saveTournament, saveWithUndo, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import {
@@ -14,6 +14,7 @@ import {
   nextStep,
   participant,
   pauseClock,
+  pendingPairs,
   playoffs,
   playoffWinner,
   redrawRound,
@@ -40,6 +41,7 @@ import { Avatar, type Pick, PersonPicker } from "../ui/people";
 import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
 
 type Tab = "matches" | "table" | "people";
+type Update = (fn: (t: Tournament) => Tournament, undoable?: boolean) => void;
 
 export function TournamentView() {
   const { id } = useParams();
@@ -47,11 +49,16 @@ export function TournamentView() {
   const players = usePlayers() ?? [];
   const [tab, setTab] = useState<Tab>("matches");
   const [menu, setMenu] = useState(false);
+  const undoCount = useUndoCount(id);
 
   if (t === undefined) return null;
   if (!t) return <PageHeader back title="Not found" />;
 
-  const update = (fn: (t: Tournament) => Tournament) => void saveTournament(fn(t));
+  // Every change can be undone, except the round clock ticking along.
+  const update: Update = (fn, undoable = true) => {
+    const next = fn(t);
+    if (next !== t) void (undoable ? saveWithUndo(t, next) : saveTournament(next));
+  };
 
   return (
     <>
@@ -66,6 +73,7 @@ export function TournamentView() {
               label="Open TV view"
               onClick={() => window.open(`/t/${t.id}/tv`, `tv-${t.id}`, "popup,width=1280,height=720")}
             />
+            {!!undoCount && <IconButton icon="undo" label="Undo last change" onClick={() => void undo(t.id)} />}
             <IconButton icon="more" label="Menu" onClick={() => setMenu(true)} />
           </>
         }
@@ -133,7 +141,7 @@ function Matches({
 }: {
   t: Tournament;
   players: { id: Id; name: string; photo?: string; createdAt: number }[];
-  update: (fn: (t: Tournament) => Tournament) => void;
+  update: Update;
 }) {
   const [scoring, setScoring] = useState<Match>();
   const cur = currentRound(t);
@@ -164,9 +172,9 @@ function Matches({
             <RoundClock
               round={cur}
               minutes={t.scoring.minutes}
-              onStart={() => update((x) => startClock(x, cur.index))}
-              onPause={() => update((x) => pauseClock(x, cur.index))}
-              onReset={() => update((x) => resetClock(x, cur.index))}
+              onStart={() => update((x) => startClock(x, cur.index), false)}
+              onPause={() => update((x) => pauseClock(x, cur.index), false)}
+              onReset={() => update((x) => resetClock(x, cur.index), false)}
             />
           )}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -202,9 +210,22 @@ function Matches({
               Next round <Icon name="chevron" />
             </Button>
           )}
+          {step === "round" && t.format === "groups" && !knockoutStarted(t) && (
+            <Button
+              className="mt-2 w-full"
+              icon="trophy"
+              onClick={() => {
+                const left = pendingPairs(t).length;
+                if (confirm(`${left} group match${left === 1 ? " hasn't" : "es haven't"} been played. Start the playoffs now? You can undo this.`))
+                  update((x) => startKnockout(x));
+              }}
+            >
+              Start playoffs now
+            </Button>
+          )}
           {step === "knockout" && (
             <Button variant="primary" className="w-full py-4 text-base" icon="trophy" onClick={() => update((x) => startKnockout(x))}>
-              Start knockout
+              Start playoffs
             </Button>
           )}
           {step === "done" && (
@@ -511,7 +532,7 @@ function Menu({
   t: Tournament;
   open: boolean;
   onClose: () => void;
-  update: (fn: (t: Tournament) => Tournament) => void;
+  update: Update;
 }) {
   const navigate = useNavigate();
   return (

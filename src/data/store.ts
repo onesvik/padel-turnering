@@ -23,7 +23,36 @@ export const useTournament = (id: Id | undefined) =>
 export const savePlayer = (p: Player) => db.players.put(p);
 export const deletePlayer = (id: Id) => db.players.delete(id);
 export const saveTournament = (t: Tournament) => db.tournaments.put(t);
-export const deleteTournament = (id: Id) => db.tournaments.delete(id);
+
+export async function deleteTournament(id: Id) {
+  await db.history.where("tournamentId").equals(id).delete();
+  await db.tournaments.delete(id);
+}
+
+const keepVersions = 100;
+
+/** Saves `next`, keeping `previous` so the change can be undone. */
+export async function saveWithUndo(previous: Tournament, next: Tournament) {
+  await db.transaction("rw", db.tournaments, db.history, async () => {
+    await db.history.add({ tournamentId: previous.id, at: Date.now(), tournament: previous });
+    const ids = await db.history.where("tournamentId").equals(previous.id).primaryKeys();
+    if (ids.length > keepVersions) await db.history.bulkDelete(ids.slice(0, ids.length - keepVersions));
+    await db.tournaments.put(next);
+  });
+}
+
+/** Puts back the version before the last change. */
+export async function undo(tournamentId: Id) {
+  await db.transaction("rw", db.tournaments, db.history, async () => {
+    const last = await db.history.where("tournamentId").equals(tournamentId).last();
+    if (!last?.id) return;
+    await db.tournaments.put(last.tournament);
+    await db.history.delete(last.id);
+  });
+}
+
+export const useUndoCount = (tournamentId: Id | undefined) =>
+  useLiveQuery(() => (tournamentId ? db.history.where("tournamentId").equals(tournamentId).count() : 0), [tournamentId]);
 
 const byName = <T extends { name: string }>(xs: T[]) => xs.sort((a, b) => a.name.localeCompare(b.name));
 export const useGroups = () => useLiveQuery(() => db.groups.toArray().then(byName), []);

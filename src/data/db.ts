@@ -1,6 +1,14 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { PlayerGroup, Template } from "../domain/presets";
-import type { Player, Tournament } from "../domain/types";
+import type { Id, Player, Tournament } from "../domain/types";
+
+/** An earlier version of a tournament, for undo. */
+export interface Snapshot {
+  id?: number;
+  tournamentId: Id;
+  at: number;
+  tournament: Tournament;
+}
 
 export interface Setting {
   key: string;
@@ -14,6 +22,7 @@ export const db = new Dexie("padel") as Dexie & {
   settings: EntityTable<Setting, "key">;
   groups: EntityTable<PlayerGroup, "id">;
   templates: EntityTable<Template, "id">;
+  history: EntityTable<Snapshot, "id">;
 };
 
 db.version(1).stores({
@@ -25,4 +34,8 @@ db.version(1).stores({
 db.version(2).stores({
   groups: "id, name",
   templates: "id, name",
+});
+
+db.version(3).stores({
+  history: "++id, tournamentId",
 });

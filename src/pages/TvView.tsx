@@ -39,6 +39,19 @@ function winnerName(t: Tournament) {
   return top?.played ? participant(t, top.id)?.name : undefined;
 }
 
+function TimeOfDay() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="font-display text-4xl leading-none font-extrabold tabular">
+      {now.toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit" })}
+    </div>
+  );
+}
+
 /** Big-screen view for a TV: open it in its own window, drag it to the TV and go fullscreen. */
 export function TvView() {
   const { id } = useParams();
@@ -46,6 +59,12 @@ export function TvView() {
   const players = usePlayers() ?? [];
   const [full, setFull] = useState(false);
   useTvScale();
+  // Two playoff brackets don't fit side by side; alternate between them.
+  const [shownPlayoff, setShownPlayoff] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setShownPlayoff((i) => i + 1), 12_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const onChange = () => setFull(!!document.fullscreenElement);
@@ -72,6 +91,7 @@ export function TvView() {
         {cur && !winner && (
           <div className="text-right font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundTitle(t, cur)}</div>
         )}
+        <TimeOfDay />
         {!full && (
           <button
             type="button"
@@ -96,9 +116,9 @@ export function TvView() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-6">
+      <div className={`grid min-h-0 flex-1 gap-6 ${knockoutStarted(t) ? "grid-cols-[2fr_3fr]" : "grid-cols-[3fr_2fr]"}`}>
         <section className="flex min-h-0 flex-col">
-          {cur && t.scoring.kind === "time" && t.status === "active" && <RoundClock round={cur} minutes={t.scoring.minutes} />}
+          {cur && t.scoring.kind === "time" && t.status === "active" && !winner && <RoundClock round={cur} minutes={t.scoring.minutes} />}
           <div className={`grid content-start gap-4 ${matches.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
             {matches.map((m) => (
               <div key={m.id}>
@@ -125,14 +145,23 @@ export function TvView() {
           ) : t.format === "teams" ? (
             <TeamTable t={t} />
           ) : knockoutStarted(t) ? (
-            <div className="space-y-4">
-              {playoffs(t).map((p) => (
-                <div key={p}>
-                  {t.bracketB && <div className="mb-1.5 text-sm font-bold text-ink">{p} playoff</div>}
+            (() => {
+              const list = playoffs(t);
+              const p = list[shownPlayoff % list.length] ?? "A";
+              return (
+                <div key={p} className="animate-rise">
+                  {t.bracketB && (
+                    <div className="mb-2 flex items-center gap-2 text-sm font-bold text-ink">
+                      {p} playoff
+                      {list.map((x) => (
+                        <span key={x} className={`size-2 rounded-full ${x === p ? "bg-accent" : "bg-line"}`} />
+                      ))}
+                    </div>
+                  )}
                   <Bracket t={t} playoff={p} hideWinner />
                 </div>
-              ))}
-            </div>
+              );
+            })()
           ) : (
             <div className="space-y-3">
               {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (

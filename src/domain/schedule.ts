@@ -135,14 +135,18 @@ export function roundRobinRound(
   played: ReadonlyMap<Id, number>,
   maxMatches: number,
   rng: Rng,
+  /** Planned order (lower first); the first attempt follows it, later ones are random. */
+  priority?: ReadonlyMap<string, number>,
 ): [Id, Id][] {
   let best: [Id, Id][] = [];
   let bestLoad = Infinity;
   const load = (pairs: [Id, Id][]) => pairs.reduce((s, [x, y]) => s + (played.get(x) ?? 0) + (played.get(y) ?? 0), 0);
+  const rank = ([x, y]: [Id, Id]) => priority?.get(x < y ? `${x}|${y}` : `${y}|${x}`) ?? Infinity;
   for (let attempt = 0; attempt < 60; attempt++) {
-    const order = shuffle(pending, rng).sort(
-      ([a, b], [c, d]) =>
-        (played.get(a) ?? 0) + (played.get(b) ?? 0) - ((played.get(c) ?? 0) + (played.get(d) ?? 0)),
+    const order = (attempt === 0 && priority ? [...pending] : shuffle(pending, rng)).sort(
+      (p, q) =>
+        (played.get(p[0]) ?? 0) + (played.get(p[1]) ?? 0) - ((played.get(q[0]) ?? 0) + (played.get(q[1]) ?? 0)) ||
+        (attempt === 0 ? rank(p) - rank(q) : 0),
     );
     const busy = new Set<Id>();
     const picked: [Id, Id][] = [];

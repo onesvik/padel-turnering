@@ -21,7 +21,7 @@ export type Scoring =
   | { kind: "points"; target: number; mode: "total" | "first-to" }
   | { kind: "games"; target: number; mode: "total" | "first-to" }
   | { kind: "sets"; bestOf: 1 | 3 | 5; gamesPerSet: number }
-  | { kind: "time"; minutes: number; unit: "points" | "games" };
+  | { kind: "time"; minutes: number; unit: "points" | "games" | "sets" };
 
 /** Someone playing in one tournament. Guests have no playerId. */
 export interface Participant {
@@ -37,6 +37,8 @@ export interface Team {
   name?: string;
   withdrawn: boolean;
   group?: number;
+  /** Drawn at the start; the last tiebreaker in the tables. */
+  lot?: number;
 }
 
 export type Side = "a" | "b";
@@ -48,6 +50,8 @@ export interface Result {
   sets?: [number, number][];
   /** Set when a side won without playing. */
   walkover?: Side;
+  /** Chosen by the organizer when the score is level (e.g. decided on the point in the last game). */
+  winner?: Side;
 }
 
 export type Stage = "main" | "group" | "knockout";
