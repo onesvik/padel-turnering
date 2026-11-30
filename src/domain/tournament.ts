@@ -52,6 +52,7 @@ export interface NewTournament {
   playoffB?: boolean;
   thirdPlace?: boolean;
   noPlayoffs?: boolean;
+  booking?: { from: string; until: string; roundMinutes: number };
 }
 
 export function createTournament(input: NewTournament, rng: Rng = Math.random): Tournament {
@@ -86,6 +87,7 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
     playoffB: input.format === "groups" ? input.playoffB : undefined,
     thirdPlace: input.format === "groups" ? input.thirdPlace : undefined,
     noPlayoffs: input.format === "groups" && input.noPlayoffs ? true : undefined,
+    booking: input.booking,
     status: "active",
     createdAt: Date.now(),
   };

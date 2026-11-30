@@ -1,4 +1,4 @@
-import type { Format } from "./types";
+import type { Format, Tournament } from "./types";
 
 export interface PlanInput {
   format: Format;
@@ -79,4 +79,58 @@ export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+}
+
+/** "18:30" → minutes after midnight. */
+export const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+
+export const fromMinutes = (minutes: number) => {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+export interface Booking {
+  /** Court booking, "HH:MM". `until` before `from` means past midnight. */
+  from: string;
+  until: string;
+  /** One round including changeover. */
+  roundMinutes: number;
+}
+
+export interface Timing {
+  totalRounds: number;
+  /** Group rounds that fit before the playoffs have to start. */
+  groupRounds: number;
+  playoffRounds: number;
+  /** "HH:MM" by which the playoffs must start to finish in time. */
+  playoffsBy: string;
+}
+
+/** How a court booking splits into group rounds and playoff rounds. */
+export function timing(booking: Booking, playoffRounds: number): Timing {
+  const from = toMinutes(booking.from);
+  let until = toMinutes(booking.until);
+  if (until <= from) until += 1440;
+  const round = Math.max(1, booking.roundMinutes);
+  const totalRounds = Math.floor((until - from) / round);
+  const groupRounds = Math.max(0, totalRounds - playoffRounds);
+  return { totalRounds, groupRounds, playoffRounds, playoffsBy: fromMinutes(from + groupRounds * round) };
+}
+
+/** For a groups tournament with a booking: when its playoffs have to start. */
+export function playoffTiming(t: Tournament): Timing | undefined {
+  if (!t.booking || t.format !== "groups" || t.noPlayoffs) return undefined;
+  const plan = estimate({
+    format: t.format,
+    entrants: t.teams.filter((tm) => !tm.withdrawn).length,
+    courts: t.courts.length,
+    groupCount: t.groupCount,
+    advancePerGroup: t.advancePerGroup,
+    playoffs: t.playoffB ? "AB" : "A",
+    thirdPlace: t.thirdPlace,
+  });
+  return timing(t.booking, plan.playoffRounds ?? 0);
 }

@@ -20,6 +20,7 @@ export interface Template {
   playoffB?: boolean;
   thirdPlace?: boolean;
   noPlayoffs?: boolean;
+  booking?: { from: string; until: string; roundMinutes: number };
   playerIds?: Id[];
   createdAt: number;
 }

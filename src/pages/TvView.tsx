@@ -8,6 +8,7 @@ import { isIndividual, isLeague, isTeamFormat, type Tournament } from "../domain
 import { RoundClock } from "../ui/clock";
 import { CourtCard } from "../ui/court";
 import { formats } from "../ui/formats";
+import { playoffTiming } from "../domain/plan";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { Icon } from "../ui/kit";
 import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
@@ -76,6 +77,7 @@ export function TvView() {
   const cur = currentRound(t);
   const matches = cur ? roundMatches(t, cur.index).sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court)) : [];
   const winner = winnerName(t);
+  const playoffsBy = !knockoutStarted(t) ? playoffTiming(t)?.playoffsBy : undefined;
   const byes = cur?.byes.map((bid) => (isTeamFormat(t.format) ? teamName(t, bid) : participant(t, bid)?.name)).join(", ");
   const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
@@ -89,7 +91,10 @@ export function TvView() {
           <h1 className="truncate font-display text-6xl leading-none font-extrabold uppercase">{t.name}</h1>
         </div>
         {cur && !winner && (
-          <div className="text-right font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundTitle(t, cur)}</div>
+          <div className="text-right">
+            <div className="font-display text-4xl leading-none font-extrabold text-mute uppercase">{roundTitle(t, cur)}</div>
+            {playoffsBy && <div className="mt-1 text-lg font-semibold text-accent">Playoffs from {playoffsBy}</div>}
+          </div>
         )}
         <TimeOfDay />
         {!full && (
