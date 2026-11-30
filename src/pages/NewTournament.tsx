@@ -18,7 +18,7 @@ const defaults: Record<Kind, Scoring> = {
   points: { kind: "points", target: 24, mode: "total" },
   games: { kind: "games", target: 6, mode: "first-to" },
   sets: { kind: "sets", bestOf: 3, gamesPerSet: 6 },
-  time: { kind: "time", minutes: 15, unit: "points" },
+  time: { kind: "time", minutes: 12, unit: "games" },
 };
 
 const defaultName = () => `${new Date().toLocaleDateString("en-GB", { weekday: "long" })} padel`;
