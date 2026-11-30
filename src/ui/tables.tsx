@@ -1,6 +1,6 @@
 import { bracketEntrants, bracketRoundName, bracketRounds } from "../domain/schedule";
 import { formatResult, outcome } from "../domain/scoring";
-import { individualStandings, teamStandings } from "../domain/standings";
+import { individualStandings, pointsPerMatch, teamStandings } from "../domain/standings";
 import { bracketOf, bronzeMatch, participant, playoffMatches, playoffWinner, team, teamName } from "../domain/tournament";
 import type { Id, Match, Player, Playoff, Tournament } from "../domain/types";
 import { Icon } from "./kit";
@@ -66,20 +66,21 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
   const lines = teamStandings(t, group);
   return (
     <div className="overflow-hidden rounded-2xl bg-surface/70 ring-1 ring-line">
-      <div className="grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
+      <div className="grid grid-cols-[auto_1fr_repeat(4,1.7rem)_2.4rem] items-center gap-x-1.5 border-b border-line px-3 py-2 text-[11px] font-bold tracking-wider text-mute uppercase">
         <span className="w-7" />
         <span>{group !== undefined ? `Group ${String.fromCharCode(65 + group)}` : "Team"}</span>
         <span className="text-right">P</span>
         <span className="text-right">W</span>
         <span className="text-right">L</span>
         <span className="text-right">+/-</span>
+        <span className="text-right text-accent">Avg</span>
       </div>
       {lines.map((l, i) => {
         const tm = team(t, l.id);
         return (
           <div
             key={l.id}
-            className={`grid grid-cols-[auto_1fr_repeat(4,1.9rem)] items-center gap-x-1.5 px-3 py-2 tabular ${
+            className={`grid grid-cols-[auto_1fr_repeat(4,1.7rem)_2.4rem] items-center gap-x-1.5 px-3 py-2 tabular ${
               cutoff !== undefined && i === cutoff - 1 ? "border-b border-dashed border-accent/60" : ""
             } ${tm?.withdrawn ? "opacity-45" : ""}`}
           >
@@ -97,14 +98,16 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
               {tm?.withdrawn && <span className="text-xs font-bold text-loss uppercase">withdrew</span>}
             </span>
             <span className="text-right text-mute">{l.played}</span>
-            <span className="text-right font-display text-xl font-extrabold text-accent">{l.won}</span>
+            <span className="text-right">{l.won}</span>
             <span className="text-right text-mute">{l.lost}</span>
             <span className="text-right text-mute">{signed(l.pointsFor - l.pointsAgainst)}</span>
+            <span className="text-right font-display text-xl font-extrabold text-accent">{pointsPerMatch(l).toFixed(1)}</span>
           </div>
         );
       })}
       <div className="border-t border-line px-3 py-2 text-xs text-mute">
-        Win 2, draw 1. Ties: difference, then scored, head-to-head, and a lot drawn at the start.
+        Avg = points per match (win 2, draw 1), so teams with fewer matches aren't behind. Ties: difference per
+        match, then scored per match, head-to-head, and a lot drawn at the start.
       </div>
     </div>
   );

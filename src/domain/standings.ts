@@ -56,8 +56,10 @@ export function individualStandings(t: Tournament): IndividualLine[] {
 }
 
 /**
- * Fixed teams and group stage: points (win 2, draw 1), then difference, points scored,
- * head-to-head, and finally the lot drawn at the start. Withdrawn teams last.
+ * Fixed teams and group stage, per match played so teams that played fewer matches aren't
+ * behind: points (win 2, draw 1), then difference, then scored, then head-to-head, and
+ * finally the lot drawn at the start. With equal matches played this is the same order as
+ * totals. Withdrawn teams last.
  */
 export function teamStandings(t: Tournament, group?: number): Line[] {
   const teams = t.teams.filter((team) => group === undefined || team.group === group);
@@ -79,16 +81,20 @@ export function teamStandings(t: Tournament, group?: number): Line[] {
     }
     return score;
   };
-  const points = (l: Line) => l.won * 2 + l.drawn;
   const withdrawn = (id: Id) => (t.teams.find((tm) => tm.id === id)?.withdrawn ? 1 : 0);
   const lot = (id: Id) => t.teams.find((tm) => tm.id === id)?.lot ?? 0;
   return [...lines.values()].sort(
     (x, y) =>
       withdrawn(x.id) - withdrawn(y.id) ||
-      points(y) - points(x) ||
-      y.pointsFor - y.pointsAgainst - (x.pointsFor - x.pointsAgainst) ||
-      y.pointsFor - x.pointsFor ||
+      pointsPerMatch(y) - pointsPerMatch(x) ||
+      perMatch(y.pointsFor - y.pointsAgainst, y) - perMatch(x.pointsFor - x.pointsAgainst, x) ||
+      perMatch(y.pointsFor, y) - perMatch(x.pointsFor, x) ||
       headToHead(y.id, x.id) ||
       lot(x.id) - lot(y.id),
   );
 }
+
+const perMatch = (n: number, l: Line) => (l.played ? n / l.played : 0);
+
+/** Table points (win 2, draw 1) per match played. */
+export const pointsPerMatch = (l: Line) => perMatch(l.won * 2 + l.drawn, l);

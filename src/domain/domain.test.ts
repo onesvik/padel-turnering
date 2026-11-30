@@ -357,3 +357,19 @@ describe("level scores", () => {
     expect(first!.pointsFor - first!.pointsAgainst).toBe(0);
   });
 });
+
+describe("group table with unequal matches played", () => {
+  it("ranks by points per match, so a team with fewer matches isn't behind", () => {
+    const rng = seeded(31);
+    let t = createTournament(base({ format: "teams", players: players(6), courts: ["1"] }), rng);
+    const [x, y, z] = t.teams.map((tm) => tm.id) as [string, string, string];
+    const match = (a: string, b: string, result: { a: number; b: number }) =>
+      ({ ...t.matches[0]!, id: `${a}${b}`, round: 0, teamA: a, teamB: b, result }) as Match;
+    // x: 2 wins from 2 matches (2.0). y: 2 wins, 1 loss from 3 matches (more points, but 1.33).
+    t = { ...t, matches: [match(x, z, { a: 2, b: 0 }), match(y, z, { a: 2, b: 1 }), match(y, x, { a: 0, b: 2 }), match(y, z, { a: 2, b: 1 })] };
+    expect(teamStandings(t)[0]!.id).toBe(x);
+    t = { ...t, matches: [match(x, z, { a: 2, b: 0 }), match(y, z, { a: 2, b: 1 }), match(y, z, { a: 2, b: 0 })] };
+    // x: 2 points from 1 match (2.0). y: 4 points from 2 matches (2.0), diff/match 1.5 vs 2.0.
+    expect(teamStandings(t).map((l) => l.id).slice(0, 2)).toEqual([x, y]);
+  });
+});
