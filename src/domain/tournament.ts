@@ -474,8 +474,10 @@ export function substitute(t: Tournament, teamId: Id, outId: Id, incoming: { pla
 }
 
 /**
- * A team leaves. Its unplayed matches go to the opponents as walkovers: every
- * round-robin opponent it hasn't met, or its current knockout opponent.
+ * A team leaves. In a round robin it simply isn't drawn again: its unscored matches are
+ * dropped, matches already played still count, and the rest of the group carries on
+ * without repeats (tables are per match, so nobody needs walkovers). In the playoffs its
+ * opponent goes through on a walkover.
  */
 export function withdrawTeam(t: Tournament, teamId: Id): Tournament {
   const teams = t.teams.map((tm) => (tm.id === teamId ? { ...tm, withdrawn: true } : tm));
@@ -489,14 +491,7 @@ export function withdrawTeam(t: Tournament, teamId: Id): Tournament {
     return { ...t, teams, matches: t.matches.map((m) => (involved(m) && !m.result ? walkover(m) : m)) };
   }
 
-  const stage: Stage = t.format === "groups" ? "group" : "main";
-  const kept = t.matches.filter((m) => m.result || !involved(m));
-  const next: Tournament = { ...t, teams, matches: kept };
-  const leaving = team(t, teamId)!;
-  const awarded: Match[] = activeTeams(next)
-    .filter((tm) => (t.format !== "groups" || tm.group === leaving.group) && !hasMet(next, teamId, tm.id))
-    .map((tm) => walkover(teamMatch(t, teamId, tm.id, -1, -1, stage)));
-  return { ...next, matches: [...kept, ...awarded] };
+  return { ...t, teams, matches: t.matches.filter((m) => m.result || !involved(m)) };
 }
 
 export const finish = (t: Tournament): Tournament => ({ ...t, status: "finished" });
