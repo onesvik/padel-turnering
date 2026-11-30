@@ -1,97 +1,225 @@
 import { useState } from "react";
-import { outcome, complement, formatResult, resultFromSets, validate } from "../domain/scoring";
+import { complement, countsOnCourt, formatResult, outcome, resultFromSets, validate } from "../domain/scoring";
 import { participant } from "../domain/tournament";
 import type { Match, Player, Result, Scoring, Side, Tournament } from "../domain/types";
-import { Button, Sheet, Stepper } from "./kit";
+import { Button, Icon, Sheet, Stepper } from "./kit";
 import { Avatar } from "./people";
 
 function sideNames(t: Tournament, m: Match, side: Side) {
   return m[side].map((id) => participant(t, id)?.name ?? "?");
 }
 
-/** One match drawn as a padel court seen from above: side A at the top, the net, side B below. */
+/** Court lines seen from above, net in the middle: service lines and centre service lines. */
+function CourtLines() {
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      <div className="absolute inset-y-0 left-[18%] border-l border-chalk/15" />
+      <div className="absolute inset-y-0 right-[18%] border-l border-chalk/15" />
+      <div className="absolute top-1/2 right-1/2 left-[18%] border-t border-chalk/15" />
+      <div className="absolute top-1/2 right-[18%] left-1/2 border-t border-chalk/15" />
+      <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[repeating-linear-gradient(180deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-60" />
+    </div>
+  );
+}
+
+/**
+ * One match as a padel court seen from above: side A on the left, the net in the middle,
+ * side B on the right. With `onSave`, scores that count up are entered right here with −/+;
+ * otherwise `onOpen` opens the score sheet.
+ */
 export function CourtCard({
   t,
   m,
   players,
-  onScore,
+  onOpen,
+  onLive,
+  onSave,
   big,
 }: {
   t: Tournament;
   m: Match;
   players: Player[];
-  onScore?: () => void;
+  /** Opens the full score sheet (walkover, clear, sets, quick-pick scores). */
+  onOpen?: () => void;
+  /** Saves the score being counted, so other screens (the TV) follow along. */
+  onLive?: (live: { a: number; b: number }) => void;
+  onSave?: (result: Result) => void;
   /** Larger type and avatars for the TV view. */
   big?: boolean;
 }) {
-  const o = m.result ? outcome(m.result) : undefined;
+  const [editing, setEditing] = useState(false);
+  const [decider, setDecider] = useState<Side | "draw" | undefined>(m.result?.winner ?? (m.stage === "knockout" ? undefined : "draw"));
+  const inline = !!onSave && !!onLive && countsOnCourt(t.scoring) && !m.result?.walkover;
+  const counting = inline && (!m.result || editing);
+  const draft = m.live ?? (m.result ? { a: m.result.a, b: m.result.b } : { a: 0, b: 0 });
+  const knockout = m.stage === "knockout";
+
+  const shown: Result | undefined = counting ? draft : (m.result ?? m.live);
+  const level = counting && draft.a === draft.b;
+  const o = !counting && m.result ? outcome(m.result) : undefined;
   const photo = (id: string) => players.find((p) => p.id === participant(t, id)?.playerId)?.photo;
   const courtName = m.court >= 0 ? t.courts[m.court] : m.result?.walkover ? "Walkover" : "Next up";
+  const error = counting ? validate(t.scoring, draft) : undefined;
+  const needsPick = level && knockout && !decider;
+  const names = (s: Side) => sideNames(t, m, s).join(" & ");
+
+  const bump = (side: Side, by: number) => onLive?.({ ...draft, [side]: Math.max(0, draft[side] + by) });
+  const save = () => {
+    const result: Result = level && decider && decider !== "draw" ? { ...draft, winner: decider } : { ...draft };
+    onSave?.(result);
+    setEditing(false);
+  };
 
   const half = (side: Side) => {
     const won = o === side;
     const lost = o !== undefined && o !== "draw" && o !== side;
-    const score = m.result ? (m.result.walkover ? (won ? "W" : "–") : m.result[side]) : undefined;
+    const score = m.result?.walkover && !counting ? (won ? "W" : "–") : shown?.[side];
     return (
-      <div className={`flex items-center ${big ? "gap-5 px-6 py-5" : "gap-3 px-4 py-3"} ${lost ? "opacity-55" : ""}`}>
+      <div className={`flex min-w-0 flex-col items-center text-center ${big ? "gap-3 px-6 pb-6" : "gap-1.5 px-3 pb-3"} ${lost ? "opacity-55" : ""}`}>
         <div className="flex -space-x-2">
           {m[side].map((id) => (
             <Avatar key={id} name={participant(t, id)?.name ?? "?"} photo={photo(id)} size={big ? 64 : 34} />
           ))}
         </div>
-        <div className="min-w-0 flex-1 leading-tight">
+        <div className="w-full leading-tight">
           {sideNames(t, m, side).map((n, i) => (
-            <div key={i} className={`truncate font-semibold ${big ? "text-2xl" : "text-[0.95rem]"}`}>
+            <div key={i} className={`truncate font-semibold ${big ? "text-xl" : "text-[0.95rem]"}`}>
               {n}
             </div>
           ))}
         </div>
         <div
-          className={`min-w-11 text-right font-display leading-none font-extrabold tabular ${big ? "text-7xl" : "text-4xl"} ${
+          className={`font-display leading-none font-extrabold tabular ${big ? "text-8xl" : "text-5xl"} ${
             won ? "text-ball" : score === undefined ? "text-chalk/40" : ""
           }`}
         >
           {score ?? "–"}
         </div>
+        {counting && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={`One less for ${names(side)}`}
+              disabled={draft[side] === 0}
+              onClick={() => bump(side, -1)}
+              className="grid size-10 place-items-center rounded-full bg-fence/40 text-chalk ring-1 ring-chalk/20 transition active:scale-95 disabled:opacity-30"
+            >
+              <Icon name="minus" />
+            </button>
+            <button
+              type="button"
+              aria-label={`One more for ${names(side)}`}
+              onClick={() => bump(side, 1)}
+              className="grid size-12 place-items-center rounded-full bg-ball text-ball-ink transition active:scale-95"
+            >
+              <Icon name="plus" className="size-6" />
+            </button>
+          </div>
+        )}
       </div>
     );
   };
 
-  return (
-    <button
-      type="button"
-      onClick={onScore}
-      disabled={!onScore}
-      className="group relative block w-full overflow-hidden rounded-2xl bg-court text-left text-chalk ring-1 ring-chalk/15 transition enabled:hover:ring-ball/60 enabled:active:scale-[0.99]"
-    >
-      {/* court lines: service lines and centre line */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="absolute inset-x-0 top-[22%] border-t border-chalk/25" />
-        <div className="absolute inset-x-0 bottom-[22%] border-t border-chalk/25" />
-        <div className="absolute inset-y-[22%] left-1/2 border-l border-chalk/25" />
-      </div>
-      <div className="relative">
-        {half("a")}
-        <div className="relative flex items-center px-4">
-          <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
-          <span className={`mx-3 rounded-full bg-fence font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15 ${big ? "px-4 py-1 text-base" : "px-2.5 py-0.5 text-[11px]"}`}>
-            {courtName}
+  const body = (
+    <div className="relative">
+      <CourtLines />
+      <div className={`relative flex justify-center ${big ? "pt-4 pb-3" : "pt-2.5 pb-2"}`}>
+        <span
+          className={`rounded-full bg-fence font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15 ${big ? "px-4 py-1 text-base" : "px-2.5 py-0.5 text-[11px]"}`}
+        >
+          {courtName}
+        </span>
+        {!counting && !m.result && m.live && (
+          <span className={`absolute top-1/2 right-3 -translate-y-1/2 font-bold tracking-widest text-ball uppercase ${big ? "text-base" : "text-[10px]"}`}>
+            ● Live
           </span>
-          <div className="h-0.5 flex-1 bg-[repeating-linear-gradient(90deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-50" />
-        </div>
+        )}
+      </div>
+      <div className="relative grid grid-cols-2">
+        {half("a")}
         {half("b")}
       </div>
-      {m.result?.sets && m.result.sets.length > 1 && (
-        <div className="relative border-t border-chalk/15 px-4 py-1.5 text-right text-xs font-semibold text-chalk/70 tabular">
-          {formatResult(m.result)}
+    </div>
+  );
+
+  const bar = "relative border-t border-chalk/15 bg-fence/30 px-3 py-2";
+
+  // Scores that don't count up (sets, "total" points): the whole card opens the sheet.
+  if (!inline) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={!onOpen}
+        className="relative block w-full overflow-hidden rounded-2xl bg-court text-left text-chalk ring-1 ring-chalk/15 transition enabled:hover:ring-ball/60 enabled:active:scale-[0.99]"
+      >
+        {body}
+        {m.result?.sets && m.result.sets.length > 1 && (
+          <div className={`${bar} text-center text-xs font-semibold text-chalk/70 tabular`}>{formatResult(m.result)}</div>
+        )}
+        {onOpen && !m.result && (
+          <div className={`${bar} text-center text-xs font-bold tracking-widest text-ball uppercase`}>Tap to enter score</div>
+        )}
+      </button>
+    );
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-court text-chalk ring-1 ring-chalk/15">
+      {body}
+      {counting ? (
+        <div className={bar}>
+          {level && !error && (
+            <div className={`mb-2 grid gap-1.5 ${knockout ? "grid-cols-2" : "grid-cols-3"}`}>
+              {(knockout ? (["a", "b"] as const) : (["a", "draw", "b"] as const)).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDecider(d)}
+                  className={`rounded-lg px-1 py-1.5 text-xs font-bold ring-1 transition ${
+                    decider === d ? "bg-chalk text-fence ring-chalk" : "ring-chalk/25 hover:bg-chalk/10"
+                  }`}
+                >
+                  {d === "draw" ? "Draw" : d === "a" ? "◀ Won" : "Won ▶"}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            {onOpen && (
+              <button type="button" aria-label="More options" onClick={onOpen} className="grid size-9 place-items-center rounded-full text-chalk/80 hover:bg-chalk/10">
+                <Icon name="more" />
+              </button>
+            )}
+            <span className="min-w-0 flex-1 truncate text-xs text-chalk/80">{error ?? (level ? (knockout ? "Level: who won?" : "Level score") : "")}</span>
+            <button
+              type="button"
+              disabled={!!error || needsPick}
+              onClick={save}
+              className="rounded-xl bg-ball px-4 py-2 text-sm font-bold text-ball-ink transition active:scale-95 disabled:opacity-40"
+            >
+              Save score
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={`${bar} flex items-center gap-2`}>
+          {onOpen && (
+            <button type="button" aria-label="More options" onClick={onOpen} className="grid size-9 place-items-center rounded-full text-chalk/80 hover:bg-chalk/10">
+              <Icon name="more" />
+            </button>
+          )}
+          <span className="flex-1 text-xs font-bold tracking-widest text-chalk/70 uppercase">
+            {m.result?.winner ? `Final · ${m.result.winner === "a" ? "◀" : "▶"} won the decider` : "Final"}
+          </span>
+          {!m.result?.walkover && (
+            <button type="button" onClick={() => setEditing(true)} className="rounded-xl px-3 py-1.5 text-sm font-semibold ring-1 ring-chalk/25 hover:bg-chalk/10">
+              Edit
+            </button>
+          )}
         </div>
       )}
-      {onScore && !m.result && (
-        <div className="relative border-t border-chalk/15 bg-fence/30 py-1.5 text-center text-xs font-bold tracking-widest text-ball uppercase">
-          Tap to enter score
-        </div>
-      )}
-    </button>
+    </div>
   );
 }
 

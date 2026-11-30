@@ -403,7 +403,11 @@ export function redrawRound(t: Tournament, rng: Rng = Math.random): Tournament {
 // ---------- scores and clock ----------
 
 export function setResult(t: Tournament, matchId: Id, result: Result | undefined): Tournament {
-  return { ...t, matches: t.matches.map((m) => (m.id === matchId ? { ...m, result } : m)) };
+  return { ...t, matches: t.matches.map((m) => (m.id === matchId ? { ...m, result, live: undefined } : m)) };
+}
+
+export function setLive(t: Tournament, matchId: Id, live: { a: number; b: number } | undefined): Tournament {
+  return { ...t, matches: t.matches.map((m) => (m.id === matchId ? { ...m, live } : m)) };
 }
 
 function updateRound(t: Tournament, index: number, fn: (r: Round) => Round): Tournament {
