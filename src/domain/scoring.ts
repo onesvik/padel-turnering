@@ -27,6 +27,13 @@ export function resultFromSets(sets: [number, number][]): Result {
   };
 }
 
+/**
+ * Scores counted up one at a time can be entered with −/+ right on the court card. "Total"
+ * mode and sets are quicker in the score sheet.
+ */
+export const countsOnCourt = (scoring: Scoring) =>
+  scoring.kind === "time" || ((scoring.kind === "points" || scoring.kind === "games") && scoring.mode === "first-to");
+
 /** In "total" mode, entering one side's score fills in the other. */
 export function complement(scoring: Scoring, value: number): number | undefined {
   if ((scoring.kind === "points" || scoring.kind === "games") && scoring.mode === "total") {

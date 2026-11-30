@@ -24,6 +24,7 @@ import {
   resetClock,
   roundMatches,
   setActive,
+  setLive,
   setResult,
   startClock,
   startKnockout,
@@ -31,7 +32,7 @@ import {
   teamName,
   withdrawTeam,
 } from "../domain/tournament";
-import { type Id, isTeamFormat, type Match, type Round, type Tournament } from "../domain/types";
+import { type Id, isTeamFormat, type Match, type Result, type Round, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
@@ -154,6 +155,15 @@ function Matches({
     r.byes.map((id) => (isTeamFormat(t.format) ? teamName(t, id) : (participant(t, id)?.name ?? "?"))).join(", ");
   const earlier = t.rounds.slice(0, -1).reverse();
   const canScore = !finished;
+  // Counting taps aren't undo steps; saving the score is.
+  const scoreProps = (m: Match) =>
+    canScore
+      ? {
+          onOpen: () => setScoring(m),
+          onLive: (live: { a: number; b: number }) => update((x) => setLive(x, m.id, live), false),
+          onSave: (result: Result) => update((x) => setResult(x, m.id, result)),
+        }
+      : {};
 
   return (
     <>
@@ -185,7 +195,7 @@ function Matches({
                   {matchCaption(t, m) && (
                     <div className="mb-1.5 text-xs font-bold tracking-widest text-accent uppercase">{matchCaption(t, m)}</div>
                   )}
-                  <CourtCard t={t} m={m} players={players} onScore={canScore ? () => setScoring(m) : undefined} />
+                  <CourtCard t={t} m={m} players={players} {...scoreProps(m)} />
                 </div>
               ))}
           </div>
@@ -265,7 +275,7 @@ function Matches({
                 </summary>
                 <div className="grid gap-3 px-3 pb-3 sm:grid-cols-2">
                   {roundMatches(t, r.index).map((m) => (
-                    <CourtCard key={m.id} t={t} m={m} players={players} onScore={canScore ? () => setScoring(m) : undefined} />
+                    <CourtCard key={m.id} t={t} m={m} players={players} {...scoreProps(m)} />
                   ))}
                 </div>
               </details>

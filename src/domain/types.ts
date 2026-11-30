@@ -78,6 +78,8 @@ export interface Match {
   /** The 3rd place match between the semi-final losers. */
   bronze?: boolean;
   result?: Result;
+  /** Score being counted on court, before it's saved as the result. */
+  live?: { a: number; b: number };
 }
 
 export interface Round {
