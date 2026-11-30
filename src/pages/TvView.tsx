@@ -4,7 +4,7 @@ import { usePlayers, useTournament } from "../data/store";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import { champion, currentRound, knockoutStarted, participant, playoffs, playoffWinner, roundMatches, teamName } from "../domain/tournament";
-import { isIndividual, isLeague, isTeamFormat, type Tournament } from "../domain/types";
+import { isIndividual, isLeague, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
 import { CourtCard } from "../ui/court";
 import { formats } from "../ui/formats";
@@ -78,7 +78,6 @@ export function TvView() {
   const matches = cur ? roundMatches(t, cur.index).sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court)) : [];
   const winner = winnerName(t);
   const playoffsBy = !knockoutStarted(t) ? playoffTiming(t)?.playoffsBy : undefined;
-  const byes = cur?.byes.map((bid) => (isTeamFormat(t.format) ? teamName(t, bid) : participant(t, bid)?.name)).join(", ");
   const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
   return (
@@ -134,11 +133,7 @@ export function TvView() {
               </div>
             ))}
           </div>
-          {byes && (
-            <p className="mt-4 text-lg text-mute">
-              <span className="font-semibold text-ink">{cur?.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span> {byes}
-            </p>
-          )}
+
         </section>
 
         <section className="min-h-0 overflow-hidden">
@@ -146,9 +141,9 @@ export function TvView() {
             {knockoutStarted(t) ? "Knockout" : "Standings"}
           </h2>
           {isIndividual(t.format) ? (
-            <IndividualTable t={t} players={players} />
+            <IndividualTable t={t} players={players} hideNote />
           ) : isLeague(t.format) ? (
-            <TeamTable t={t} />
+            <TeamTable t={t} hideNote />
           ) : knockoutStarted(t) ? (
             (() => {
               const list = playoffs(t);
@@ -170,7 +165,7 @@ export function TvView() {
           ) : (
             <div className="space-y-3">
               {Array.from({ length: t.groupCount ?? 1 }, (_, g) => (
-                <TeamTable key={g} t={t} group={g} cutoff={t.advancePerGroup} />
+                <TeamTable key={g} t={t} group={g} cutoff={t.advancePerGroup} hideNote />
               ))}
             </div>
           )}

@@ -21,7 +21,8 @@ function Rank({ n }: { n: number }) {
   );
 }
 
-export function IndividualTable({ t, players }: { t: Tournament; players: Player[] }) {
+/** `hideNote` drops the explanation under the table (the TV doesn't need it). */
+export function IndividualTable({ t, players, hideNote }: { t: Tournament; players: Player[]; hideNote?: boolean }) {
   const lines = individualStandings(t);
   return (
     <div className="overflow-hidden rounded-2xl bg-surface/70 ring-1 ring-line">
@@ -55,14 +56,16 @@ export function IndividualTable({ t, players }: { t: Tournament; players: Player
           </div>
         );
       })}
-      <div className="border-t border-line px-3 py-2 text-xs text-mute">
-        Ranked by average points per match, so players who sat out or joined late aren't behind.
-      </div>
+      {!hideNote && (
+        <div className="border-t border-line px-3 py-2 text-xs text-mute">
+          Ranked by average points per match, so players who sat out or joined late aren't behind.
+        </div>
+      )}
     </div>
   );
 }
 
-export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number; cutoff?: number }) {
+export function TeamTable({ t, group, cutoff, hideNote }: { t: Tournament; group?: number; cutoff?: number; hideNote?: boolean }) {
   const lines = teamStandings(t, group);
   return (
     <div className="overflow-hidden rounded-2xl bg-surface/70 ring-1 ring-line">
@@ -105,10 +108,10 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
           </div>
         );
       })}
-      <div className="border-t border-line px-3 py-2 text-xs text-mute">
+      {!hideNote && <div className="border-t border-line px-3 py-2 text-xs text-mute">
         Avg = points per match (win 2, draw 1), so teams with fewer matches aren't behind. Ties: difference per
         match, then scored per match, head-to-head, and a lot drawn at the start.
-      </div>
+      </div>}
     </div>
   );
 }
