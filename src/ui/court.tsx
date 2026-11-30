@@ -15,17 +15,31 @@ function CourtLines() {
     <div className="pointer-events-none absolute inset-0" aria-hidden>
       <div className="absolute inset-y-0 left-[18%] border-l border-chalk/15" />
       <div className="absolute inset-y-0 right-[18%] border-l border-chalk/15" />
-      <div className="absolute top-1/2 right-1/2 left-[18%] border-t border-chalk/15" />
-      <div className="absolute top-1/2 right-[18%] left-1/2 border-t border-chalk/15" />
+      <div className="absolute top-1/2 right-[18%] left-[18%] border-t border-chalk/15" />
       <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[repeating-linear-gradient(180deg,var(--color-chalk)_0_6px,transparent_6px_10px)] opacity-60" />
     </div>
   );
 }
 
+/** "Ola Nordmann" → "Ola N.", so two players fit side by side on a phone. */
+const shortName = (name: string) => {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  const last = rest.at(-1);
+  return last ? `${first} ${last[0]}.` : (first ?? name);
+};
+
+/** Highest score offered as a quick pick; above it (or for open-ended points) there's −/+. */
+function quickMax(scoring: Scoring): number | undefined {
+  if (scoring.kind === "points" || scoring.kind === "games") return scoring.mode === "first-to" && scoring.target <= 12 ? scoring.target : undefined;
+  if (scoring.kind === "time") return scoring.unit === "sets" ? 5 : scoring.unit === "games" ? 9 : undefined;
+  return undefined;
+}
+
 /**
- * One match as a padel court seen from above: side A on the left, the net in the middle,
- * side B on the right. With `onSave`, scores that count up are entered right here with −/+;
- * otherwise `onOpen` opens the score sheet.
+ * One match as a padel court seen from above: team A on the left, team B on the right, one
+ * player in each quarter and the score by the net. With `onSave`, tapping the score opens a
+ * picker for both teams (and the winner when level) right on the card; otherwise `onOpen`
+ * opens the score sheet.
  */
 export function CourtCard({
   t,
@@ -39,112 +53,151 @@ export function CourtCard({
   t: Tournament;
   m: Match;
   players: Player[];
-  /** Opens the full score sheet (walkover, clear, sets, quick-pick scores). */
+  /** Opens the full score sheet (walkover, clear, sets, quick-pick totals). */
   onOpen?: () => void;
-  /** Saves the score being counted, so other screens (the TV) follow along. */
-  onLive?: (live: { a: number; b: number }) => void;
+  /** Saves the score being picked, so other screens (the TV) follow along. */
+  onLive?: (live: { a: number; b: number } | undefined) => void;
   onSave?: (result: Result) => void;
   /** Larger type and avatars for the TV view. */
   big?: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [decider, setDecider] = useState<Side | "draw" | undefined>(m.result?.winner ?? (m.stage === "knockout" ? undefined : "draw"));
-  const inline = !!onSave && !!onLive && countsOnCourt(t.scoring) && !m.result?.walkover;
-  const counting = inline && (!m.result || editing);
-  const draft = m.live ?? (m.result ? { a: m.result.a, b: m.result.b } : { a: 0, b: 0 });
+  const inline = !!onSave && !!onLive && countsOnCourt(t.scoring);
   const knockout = m.stage === "knockout";
-
-  const shown: Result | undefined = counting ? draft : (m.result ?? m.live);
-  const level = counting && draft.a === draft.b;
-  const o = !counting && m.result ? outcome(m.result) : undefined;
+  const draft = m.live ?? (m.result && !m.result.walkover ? { a: m.result.a, b: m.result.b } : { a: 0, b: 0 });
+  const shown = picking ? draft : m.result && !m.result.walkover ? m.result : (m.live ?? { a: 0, b: 0 });
+  const level = draft.a === draft.b;
+  const o = !picking && m.result ? outcome(m.result) : undefined;
   const photo = (id: string) => players.find((p) => p.id === participant(t, id)?.playerId)?.photo;
   const courtName = m.court >= 0 ? t.courts[m.court] : m.result?.walkover ? "Walkover" : "Next up";
-  const error = counting ? validate(t.scoring, draft) : undefined;
-  const needsPick = level && knockout && !decider;
-  const names = (s: Side) => sideNames(t, m, s).join(" & ");
+  const error = picking ? validate(t.scoring, draft) : undefined;
+  const needsPick = picking && level && knockout && !decider;
+  const max = quickMax(t.scoring);
+  const teamLabel = (side: Side) => m[side].map((id) => shortName(participant(t, id)?.name ?? "?")).join(" & ");
+  const tappable = inline || !!onOpen;
 
-  const bump = (side: Side, by: number) => onLive?.({ ...draft, [side]: Math.max(0, draft[side] + by) });
+  const set = (side: Side, v: number) => onLive?.({ ...draft, [side]: Math.max(0, v) });
+  const open = () => {
+    if (!inline) return onOpen?.();
+    setPicking(true);
+    if (!m.live) onLive?.(draft);
+  };
+  const cancel = () => {
+    setPicking(false);
+    onLive?.(undefined);
+  };
   const save = () => {
-    const result: Result = level && decider && decider !== "draw" ? { ...draft, winner: decider } : { ...draft };
-    onSave?.(result);
-    setEditing(false);
+    onSave?.(level && decider && decider !== "draw" ? { ...draft, winner: decider } : { ...draft });
+    setPicking(false);
   };
 
-  const half = (side: Side) => {
-    const won = o === side;
-    const lost = o !== undefined && o !== "draw" && o !== side;
-    const score = m.result?.walkover && !counting ? (won ? "W" : "–") : shown?.[side];
+  const quarter = (id: string, side: Side) => {
+    const name = participant(t, id)?.name ?? "?";
     return (
-      <div className={`flex min-w-0 flex-col items-center text-center ${big ? "gap-3 px-6 pb-6" : "gap-1.5 px-3 pb-3"} ${lost ? "opacity-55" : ""}`}>
-        <div className="flex -space-x-2">
-          {m[side].map((id) => (
-            <Avatar key={id} name={participant(t, id)?.name ?? "?"} photo={photo(id)} size={big ? 64 : 34} />
-          ))}
-        </div>
-        <div className="w-full leading-tight">
-          {sideNames(t, m, side).map((n, i) => (
-            <div key={i} className={`truncate font-semibold ${big ? "text-xl" : "text-[0.95rem]"}`}>
-              {n}
-            </div>
-          ))}
-        </div>
-        <div
-          className={`font-display leading-none font-extrabold tabular ${big ? "text-8xl" : "text-5xl"} ${
-            won ? "text-ball" : score === undefined ? "text-chalk/40" : ""
-          }`}
-        >
-          {score ?? "–"}
-        </div>
-        {counting && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label={`One less for ${names(side)}`}
-              disabled={draft[side] === 0}
-              onClick={() => bump(side, -1)}
-              className="grid size-10 place-items-center rounded-full bg-fence/40 text-chalk ring-1 ring-chalk/20 transition active:scale-95 disabled:opacity-30"
-            >
-              <Icon name="minus" />
-            </button>
-            <button
-              type="button"
-              aria-label={`One more for ${names(side)}`}
-              onClick={() => bump(side, 1)}
-              className="grid size-12 place-items-center rounded-full bg-ball text-ball-ink transition active:scale-95"
-            >
-              <Icon name="plus" className="size-6" />
-            </button>
-          </div>
-        )}
+      <div key={id} className={`flex min-w-0 items-center ${big ? "min-h-20 gap-3" : "min-h-14 gap-2"} ${side === "b" ? "flex-row-reverse text-right" : ""}`}>
+        <Avatar name={name} photo={photo(id)} size={big ? 44 : 32} />
+        <span className={`min-w-0 truncate font-semibold ${big ? "text-lg" : "text-sm"}`}>{shortName(name)}</span>
       </div>
     );
   };
 
-  const body = (
+  const score = (side: Side) => {
+    const won = o === side;
+    const lost = o !== undefined && o !== "draw" && o !== side;
+    const value = m.result?.walkover && !picking ? (won ? "W" : "–") : shown[side];
+    return (
+      <span
+        className={`font-display leading-none font-extrabold tabular ${big ? "px-1.5 text-6xl" : "px-1.5 text-5xl"} ${
+          won ? "text-ball" : lost ? "opacity-55" : !m.result && !m.live ? "text-chalk/50" : ""
+        }`}
+      >
+        {value}
+      </span>
+    );
+  };
+
+  const court = (
     <div className="relative">
       <CourtLines />
-      <div className={`relative flex justify-center ${big ? "pt-4 pb-3" : "pt-2.5 pb-2"}`}>
+      <div className={`relative flex justify-center ${big ? "pt-4" : "pt-2.5"}`}>
         <span
           className={`rounded-full bg-fence font-bold tracking-[0.16em] text-ball uppercase ring-1 ring-chalk/15 ${big ? "px-4 py-1 text-base" : "px-2.5 py-0.5 text-[11px]"}`}
         >
           {courtName}
         </span>
-        {!counting && !m.result && m.live && (
+        {!picking && !m.result && m.live && (
           <span className={`absolute top-1/2 right-3 -translate-y-1/2 font-bold tracking-widest text-ball uppercase ${big ? "text-base" : "text-[10px]"}`}>
             ● Live
           </span>
         )}
       </div>
-      <div className="relative grid grid-cols-2">
-        {half("a")}
-        {half("b")}
+      <div className={`relative grid grid-cols-[minmax(0,1fr)_auto_auto_minmax(0,1fr)] items-center ${big ? "px-4 pb-4" : "px-3 pb-2"}`}>
+        <div className="grid">{m.a.map((id) => quarter(id, "a"))}</div>
+        {tappable ? (
+          <button
+            type="button"
+            onClick={picking ? undefined : open}
+            aria-label="Enter score"
+            className="col-span-2 grid grid-cols-2 items-center rounded-xl transition hover:bg-chalk/10 active:scale-95"
+          >
+            <span className="text-right">{score("a")}</span>
+            <span className="text-left">{score("b")}</span>
+          </button>
+        ) : (
+          <>
+            <span className="text-right">{score("a")}</span>
+            <span>{score("b")}</span>
+          </>
+        )}
+        <div className="grid">{m.b.map((id) => quarter(id, "b"))}</div>
       </div>
     </div>
   );
 
   const bar = "relative border-t border-chalk/15 bg-fence/30 px-3 py-2";
+  const more = onOpen && (
+    <button type="button" aria-label="More options" onClick={onOpen} className="grid size-9 place-items-center rounded-full text-chalk/80 hover:bg-chalk/10">
+      <Icon name="more" />
+    </button>
+  );
 
-  // Scores that don't count up (sets, "total" points): the whole card opens the sheet.
+  const pickRow = (side: Side) => (
+    <div className="mb-2">
+      <div className="mb-1 truncate text-xs font-semibold text-chalk/80">{teamLabel(side)}</div>
+      {max !== undefined && draft[side] <= max ? (
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from({ length: max + 1 }, (_, n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => set(side, n)}
+              className={`grid h-9 min-w-9 place-items-center rounded-lg font-display text-lg font-extrabold tabular ring-1 transition ${
+                draft[side] === n ? "bg-ball text-ball-ink ring-ball" : "bg-fence/35 ring-chalk/20 hover:bg-chalk/10"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+          <button type="button" aria-label="More" onClick={() => set(side, max + 1)} className="grid h-9 min-w-9 place-items-center rounded-lg bg-fence/35 ring-1 ring-chalk/20">
+            <Icon name="plus" className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <button type="button" aria-label="One less" disabled={draft[side] === 0} onClick={() => set(side, draft[side] - 1)} className="grid size-10 place-items-center rounded-full bg-fence/40 ring-1 ring-chalk/20 disabled:opacity-30">
+            <Icon name="minus" />
+          </button>
+          <span className="min-w-10 text-center font-display text-3xl font-extrabold tabular">{draft[side]}</span>
+          <button type="button" aria-label="One more" onClick={() => set(side, draft[side] + 1)} className="grid size-10 place-items-center rounded-full bg-ball text-ball-ink">
+            <Icon name="plus" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  // Scores that don't fit the picker (sets, "total" points): the whole card opens the sheet.
   if (!inline) {
     return (
       <button
@@ -153,22 +206,22 @@ export function CourtCard({
         disabled={!onOpen}
         className="relative block w-full overflow-hidden rounded-2xl bg-court text-left text-chalk ring-1 ring-chalk/15 transition enabled:hover:ring-ball/60 enabled:active:scale-[0.99]"
       >
-        {body}
+        {court}
         {m.result?.sets && m.result.sets.length > 1 && (
           <div className={`${bar} text-center text-xs font-semibold text-chalk/70 tabular`}>{formatResult(m.result)}</div>
         )}
-        {onOpen && !m.result && (
-          <div className={`${bar} text-center text-xs font-bold tracking-widest text-ball uppercase`}>Tap to enter score</div>
-        )}
+        {onOpen && !m.result && <div className={`${bar} text-center text-xs font-bold tracking-widest text-ball uppercase`}>Tap to enter score</div>}
       </button>
     );
   }
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-court text-chalk ring-1 ring-chalk/15">
-      {body}
-      {counting ? (
+      {court}
+      {picking ? (
         <div className={bar}>
+          {pickRow("a")}
+          {pickRow("b")}
           {level && !error && (
             <div className={`mb-2 grid gap-1.5 ${knockout ? "grid-cols-2" : "grid-cols-3"}`}>
               {(knockout ? (["a", "b"] as const) : (["a", "draw", "b"] as const)).map((d) => (
@@ -186,37 +239,35 @@ export function CourtCard({
             </div>
           )}
           <div className="flex items-center gap-2">
-            {onOpen && (
-              <button type="button" aria-label="More options" onClick={onOpen} className="grid size-9 place-items-center rounded-full text-chalk/80 hover:bg-chalk/10">
-                <Icon name="more" />
-              </button>
-            )}
-            <span className="min-w-0 flex-1 truncate text-xs text-chalk/80">{error ?? (level ? (knockout ? "Level: who won?" : "Level score") : "")}</span>
+            {more}
+            <span className="min-w-0 flex-1 truncate text-xs text-chalk/80">{error ?? (needsPick ? "Level: who won?" : "")}</span>
+            <button type="button" onClick={cancel} className="rounded-xl px-3 py-2 text-sm font-semibold ring-1 ring-chalk/25 hover:bg-chalk/10">
+              Cancel
+            </button>
             <button
               type="button"
               disabled={!!error || needsPick}
               onClick={save}
               className="rounded-xl bg-ball px-4 py-2 text-sm font-bold text-ball-ink transition active:scale-95 disabled:opacity-40"
             >
-              Save score
+              Save
             </button>
           </div>
         </div>
       ) : (
         <div className={`${bar} flex items-center gap-2`}>
-          {onOpen && (
-            <button type="button" aria-label="More options" onClick={onOpen} className="grid size-9 place-items-center rounded-full text-chalk/80 hover:bg-chalk/10">
-              <Icon name="more" />
-            </button>
-          )}
-          <span className="flex-1 text-xs font-bold tracking-widest text-chalk/70 uppercase">
-            {m.result?.winner ? `Final · ${m.result.winner === "a" ? "◀" : "▶"} won the decider` : "Final"}
+          {more}
+          <span className="flex-1 truncate text-xs font-bold tracking-widest text-chalk/70 uppercase">
+            {m.result
+              ? m.result.walkover
+                ? "Walkover"
+                : m.result.winner
+                  ? `Final · ${m.result.winner === "a" ? "◀" : "▶"} won when level`
+                  : outcome(m.result) === "draw"
+                    ? "Final · Draw"
+                    : "Final"
+              : "Tap the score to enter it"}
           </span>
-          {!m.result?.walkover && (
-            <button type="button" onClick={() => setEditing(true)} className="rounded-xl px-3 py-1.5 text-sm font-semibold ring-1 ring-chalk/25 hover:bg-chalk/10">
-              Edit
-            </button>
-          )}
         </div>
       )}
     </div>

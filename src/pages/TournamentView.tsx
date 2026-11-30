@@ -160,7 +160,7 @@ function Matches({
     canScore
       ? {
           onOpen: () => setScoring(m),
-          onLive: (live: { a: number; b: number }) => update((x) => setLive(x, m.id, live), false),
+          onLive: (live: { a: number; b: number } | undefined) => update((x) => setLive(x, m.id, live), false),
           onSave: (result: Result) => update((x) => setResult(x, m.id, result)),
         }
       : {};
