@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { complement, countsOnCourt, formatResult, outcome, resultFromSets, validate } from "../domain/scoring";
 import { participant } from "../domain/tournament";
 import type { Match, Player, Result, Scoring, Side, Tournament } from "../domain/types";
@@ -93,6 +93,36 @@ export function CourtCard({
     if (saved !== false) setPicking(false);
   };
 
+  /**
+   * Leaving the picker (tapping outside the card, or another court's score) saves what's
+   * there. Nothing changed, or 0–0 on a new match: just close. Can't be saved yet (target
+   * not reached, level playoff without a winner): close and keep it as the live score.
+   */
+  const leave = () => {
+    const unchanged = m.result
+      ? !m.result.walkover && m.result.a === draft.a && m.result.b === draft.b && (m.result.winner ?? "draw") === (decider ?? "draw")
+      : draft.a === 0 && draft.b === 0;
+    if (unchanged) return cancel();
+    if (error || needsPick) return setPicking(false);
+    save();
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!picking) return;
+    // On click, not pointerdown: the tap still lands where it was aimed (closing this panel
+    // moves the cards below it), and scrolling past doesn't count as leaving.
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      // Taps inside this card, or in a sheet opened from it, don't count as leaving.
+      if (!target || root.current?.contains(target) || target.closest("dialog[open]")) return;
+      leaveRef.current();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [picking]);
+
   const quarter = (id: string, side: Side) => {
     const name = participant(t, id)?.name ?? "?";
     return (
@@ -127,6 +157,16 @@ export function CourtCard({
         >
           {courtName}
         </span>
+        {inline && !picking && !m.result && onOpen && (
+          <button
+            type="button"
+            aria-label="More options"
+            onClick={onOpen}
+            className="absolute top-1/2 left-2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-chalk/70 hover:bg-chalk/10"
+          >
+            <Icon name="more" />
+          </button>
+        )}
         {!picking && !m.result && m.live && (
           <span className={`absolute top-1/2 right-3 -translate-y-1/2 font-bold tracking-widest text-ball uppercase ${big ? "text-base" : "text-[10px]"}`}>
             ● Live
@@ -217,7 +257,7 @@ export function CourtCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-court text-chalk ring-1 ring-chalk/15">
+    <div ref={root} className="relative overflow-hidden rounded-2xl bg-court text-chalk ring-1 ring-chalk/15">
       {court}
       {picking ? (
         <div className={bar}>
@@ -256,20 +296,20 @@ export function CourtCard({
           </div>
         </div>
       ) : (
-        <div className={`${bar} flex items-center gap-2`}>
-          {more}
-          <span className="flex-1 truncate text-xs font-bold tracking-widest text-chalk/70 uppercase">
-            {m.result
-              ? m.result.walkover
+        m.result && (
+          <div className={`${bar} flex items-center gap-2`}>
+            {more}
+            <span className="flex-1 truncate text-xs font-bold tracking-widest text-chalk/70 uppercase">
+              {m.result.walkover
                 ? "Walkover"
                 : m.result.winner
                   ? `Final · ${m.result.winner === "a" ? "◀" : "▶"} won when level`
                   : outcome(m.result) === "draw"
                     ? "Final · Draw"
-                    : "Final"
-              : "Tap the score to enter it"}
-          </span>
-        </div>
+                    : "Final"}
+            </span>
+          </div>
+        )
       )}
     </div>
   );

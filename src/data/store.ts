@@ -39,15 +39,27 @@ export async function deleteTournament(id: Id) {
 
 const keepVersions = 100;
 
-/** Saves `next`, keeping `previous` so the change can be undone. */
-export async function saveWithUndo(previous: Tournament, next: Tournament) {
+/**
+ * Changes a tournament based on its latest saved version, so two changes in quick succession
+ * (saving one court while opening another) both land instead of the second overwriting the
+ * first. Undoable changes keep the version before, for Undo.
+ */
+export async function mutateTournament(id: Id, fn: (t: Tournament) => Tournament, undoable = true) {
+  let previous: Tournament | undefined;
+  let next: Tournament | undefined;
   await db.transaction("rw", db.tournaments, db.history, async () => {
-    await db.history.add({ tournamentId: previous.id, at: Date.now(), tournament: previous });
-    const ids = await db.history.where("tournamentId").equals(previous.id).primaryKeys();
-    if (ids.length > keepVersions) await db.history.bulkDelete(ids.slice(0, ids.length - keepVersions));
+    previous = await db.tournaments.get(id);
+    if (!previous) return;
+    next = fn(previous);
+    if (next === previous) return;
+    if (undoable) {
+      await db.history.add({ tournamentId: id, at: Date.now(), tournament: previous });
+      const ids = await db.history.where("tournamentId").equals(id).primaryKeys();
+      if (ids.length > keepVersions) await db.history.bulkDelete(ids.slice(0, ids.length - keepVersions));
+    }
     await db.tournaments.put(next);
   });
-  backupMilestone(previous, next);
+  if (undoable && previous && next && next !== previous) backupMilestone(previous, next);
 }
 
 /** Puts back the version before the last change. */

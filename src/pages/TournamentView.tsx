@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { backupTournament } from "../data/backup";
-import { deleteTournament, savePlayer, saveTournament, saveWithUndo, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
+import { deleteTournament, mutateTournament, savePlayer, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import {
@@ -59,11 +59,8 @@ export function TournamentView() {
   if (t === undefined) return null;
   if (!t) return <PageHeader back title="Not found" />;
 
-  // Every change can be undone, except the round clock ticking along.
-  const update: Update = (fn, undoable = true) => {
-    const next = fn(t);
-    if (next !== t) void (undoable ? saveWithUndo(t, next) : saveTournament(next));
-  };
+  // Every change can be undone, except the round clock and live score taps.
+  const update: Update = (fn, undoable = true) => void mutateTournament(t.id, fn, undoable);
 
   return (
     <>
