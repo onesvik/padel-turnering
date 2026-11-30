@@ -133,19 +133,29 @@ describe("fixed teams", () => {
     }
   });
 
-  it("gives walkovers to every team a withdrawn team hasn't met", () => {
-    const rng = seeded(7);
-    let t = createTournament(base({ format: "teams", players: players(8) }), rng);
-    t = playRound(t);
-    const leaving = t.teams[0]!.id;
-    const metBefore = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving).length;
-    t = withdrawTeam(t, leaving);
-    const theirs = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving);
-    expect(theirs).toHaveLength(3);
-    expect(theirs.filter((m) => m.result?.walkover)).toHaveLength(3 - metBefore);
-    const table = teamStandings(t);
-    expect(table.at(-1)!.id).toBe(leaving);
+  it("drops a withdrawn team from the schedule without walkovers; the rest play on without repeats", () => {
+    const seen = new Set<number>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const rng = seeded(seed);
+      let t = createTournament(base({ format: "teams", players: players(10) }), rng);
+      t = playRound(t);
+      const leaving = seed % 2 ? t.teams[0]!.id : t.matches[0]!.teamA!;
+      const playedBefore = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving).length;
+      t = withdrawTeam(t, leaving);
+      t = playRoundRobin(nextRound(t, rng), rng);
+      const theirs = t.matches.filter((m) => m.teamA === leaving || m.teamB === leaving);
+      expect(theirs).toHaveLength(playedBefore);
+      expect(t.matches.some((m) => m.result?.walkover)).toBe(false);
+      expect(new Set(t.matches.map((m) => [m.teamA, m.teamB].sort().join())).size).toBe(t.matches.length);
+      // The 4 teams left all meet each other: 6 matches, plus what was played before.
+      expect(t.matches.length - playedBefore).toBe(6);
+      expect(teamStandings(t).at(-1)!.id).toBe(leaving);
+      seen.add(playedBefore);
+    }
+    // Covered both a team that had played and one that sat out round 1.
+    expect(seen).toEqual(new Set([0, 1]));
   });
+
 });
 
 describe("groups and knockout", () => {

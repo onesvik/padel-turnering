@@ -414,7 +414,13 @@ function People({ t, update }: { t: Tournament; update: (fn: (t: Tournament) => 
                         variant="danger"
                         className="px-3 py-2"
                         onClick={() => {
-                          if (confirm(`Withdraw ${teamName(t, tm.id)}? Their unplayed matches go to the opponents as walkovers.`))
+                          if (
+                            confirm(
+                              knockoutStarted(t)
+                                ? `Withdraw ${teamName(t, tm.id)}? Their playoff opponent goes through on a walkover. You can undo this.`
+                                : `Withdraw ${teamName(t, tm.id)}? They won't be drawn again and the group carries on without them. Matches they already played still count. You can undo this.`,
+                            )
+                          )
                             update((x) => withdrawTeam(x, tm.id));
                         }}
                       >
