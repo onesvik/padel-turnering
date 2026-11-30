@@ -1,13 +1,39 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
 import { exportBackup, importBackup } from "../data/store";
 import { Button, Card, PageHeader, Section, Segmented } from "../ui/kit";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function Settings() {
   const file = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string>();
   const [persisted, setPersisted] = useState<boolean>();
   const [theme, pickTheme] = useState<Theme>(getTheme);
+  const [macBackups, setMacBackups] = useState<{ dir: string; entries: BackupEntry[] }>();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    void listBackups().then(setMacBackups);
+  }, []);
+
+  const restore = async (entry: BackupEntry) => {
+    const what =
+      entry.kind === "tournament"
+        ? `Put "${entry.name}" back as it was at ${entry.label} (${when(entry.at)})? Its current version is replaced; Undo still works afterwards.`
+        : `Merge players, groups and templates from ${when(entry.at)} back in? Nothing is deleted.`;
+    if (!confirm(what)) return;
+    try {
+      const id = await restoreBackup(entry);
+      if (id) navigate(`/t/${id}`);
+      else setMessage("Players, groups and templates restored.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Couldn't restore that backup.");
+    }
+  };
 
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted);
@@ -45,8 +71,10 @@ export function Settings() {
 
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">
-          Players, photos and results are stored on this device only. Back them up now and then, or move them to another
-          phone with a backup file.
+          Players, photos and results are stored in this browser.{" "}
+          {macBackups
+            ? "Copies also go to the backup folder on this Mac (below)."
+            : "Download a backup file now and then, or use one to move everything to another device."}
           {persisted === false && (
             <Button
               className="mt-3 w-full"
@@ -59,7 +87,35 @@ export function Settings() {
         </Card>
       </Section>
 
-      <Section title="Backup">
+      {macBackups && (
+        <Section title="Backups on this Mac">
+          <p className="mb-3 text-sm text-mute">
+            Saved automatically when a tournament starts, at every new round, when the playoffs start and when it ends,
+            and whenever players change. Folder: <span className="break-all text-ink">{macBackups.dir}</span>
+          </p>
+          {macBackups.entries.length === 0 ? (
+            <Card className="p-4 text-sm text-mute">No backups yet.</Card>
+          ) : (
+            <div className="max-h-96 divide-y divide-line overflow-y-auto rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+              {macBackups.entries.map((e) => (
+                <div key={e.file} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{e.name}</div>
+                    <div className="text-xs text-mute">
+                      {e.label} · {when(e.at)}
+                    </div>
+                  </div>
+                  <Button className="px-3 py-2" onClick={() => void restore(e)}>
+                    Restore
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section title="Backup file">
         <div className="grid gap-2">
           <Button variant="primary" onClick={() => void download()}>
             Download backup

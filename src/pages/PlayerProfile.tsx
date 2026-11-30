@@ -56,6 +56,11 @@ export function PlayerProfile() {
             {[player.nickname && `“${player.nickname}”`, player.hand && `${player.hand}-handed`].filter(Boolean).join(" · ") ||
               `Since ${new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
           </div>
+          {player.email && (
+            <a href={`mailto:${player.email}`} className="mt-1 block truncate text-sm text-accent">
+              {player.email}
+            </a>
+          )}
         </div>
       </div>
 
