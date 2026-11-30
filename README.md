@@ -10,6 +10,7 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Groups + playoffs:** round robin inside each group in a planned order, "Start playoffs now" whenever you want, A playoff for the top N per group and B playoff for the rest, 3rd place matches; seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A)
 - **Level scores:** a draw by default, or pick the winner; in playoffs a winner is required
 - **Undo:** every change in a tournament can be undone
+- **Court booking:** enter from/until (and the changeover) and the setup tells you how many group rounds fit and by when to start the playoffs; during the day the Matches tab and the TV show it, and the playoffs button takes over when it's time
 - **Presets:** player groups ("Thursday crew") and tournament templates (format, scoring, courts, players)
 - **Paste or upload names:** comma- or line-separated, or a `.txt` file; known names match saved players
 - **TV view:** a big-screen window with courts, clock and standings that updates live

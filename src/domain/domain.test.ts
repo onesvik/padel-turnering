@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimate } from "./plan";
+import { estimate, timing } from "./plan";
 import { buildBracket, seeded } from "./schedule";
 import { outcome, resultFromSets, validate } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
@@ -441,5 +441,19 @@ describe("groups without playoffs", () => {
     let t = createTournament(base({ format: "groups", players: players(8), groupCount: 1, noPlayoffs: true }), rng);
     t = playRoundRobin(t, rng);
     expect(nextStep(t)).toBe("done");
+  });
+});
+
+describe("court booking timing", () => {
+  it("splits 18:00–21:00 in 15-minute rounds into 8 group rounds and 4 playoff rounds", () => {
+    expect(timing({ from: "18:00", until: "21:00", roundMinutes: 15 }, 4)).toEqual({
+      totalRounds: 12,
+      groupRounds: 8,
+      playoffRounds: 4,
+      playoffsBy: "20:00",
+    });
+  });
+  it("handles bookings past midnight", () => {
+    expect(timing({ from: "22:00", until: "00:30", roundMinutes: 15 }, 2).playoffsBy).toBe("00:00");
   });
 });

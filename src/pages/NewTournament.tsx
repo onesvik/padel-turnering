@@ -5,7 +5,7 @@ import { backupTournament } from "../data/backup";
 import type { Template } from "../domain/presets";
 import { shuffle } from "../domain/schedule";
 import { describeScoring } from "../domain/scoring";
-import { estimate, formatDuration } from "../domain/plan";
+import { estimate, formatDuration, timing } from "../domain/plan";
 import { createTournament, newId } from "../domain/tournament";
 import { type Format, isTeamFormat, type Scoring } from "../domain/types";
 import { formatFor, formats, type Structure, structureOf, structures, today } from "../ui/formats";
@@ -40,6 +40,12 @@ export function NewTournament() {
   const [groupCount, setGroupCount] = useState(2);
   const [advance, setAdvance] = useState(2);
   const [thirdPlace, setThirdPlace] = useState(true);
+  const [bookingFrom, setBookingFrom] = useState("");
+  const [bookingUntil, setBookingUntil] = useState("");
+  const [changeover, setChangeover] = useState(3);
+  const [roundMin, setRoundMin] = useState(15);
+  const roundMinutes = scoring.kind === "time" ? scoring.minutes + changeover : roundMin;
+  const booking = bookingFrom && bookingUntil ? { from: bookingFrom, until: bookingUntil, roundMinutes } : undefined;
   const playoffB = playoffs === "AB";
   const [swapFrom, setSwapFrom] = useState<number>();
   const [pasting, setPasting] = useState(false);
@@ -113,6 +119,7 @@ export function NewTournament() {
       playoffB: format === "groups" ? playoffB : undefined,
       thirdPlace: format === "groups" ? thirdPlace : undefined,
       noPlayoffs: format === "groups" && playoffs === "none",
+      booking,
     });
     await saveTournament(t);
     void backupTournament(t, "started");
@@ -161,6 +168,12 @@ export function NewTournament() {
       setPlayoffs(tpl.noPlayoffs ? "none" : tpl.playoffB ? "AB" : "A");
       setThirdPlace(tpl.thirdPlace ?? false);
     }
+    if (tpl.booking) {
+      setBookingFrom(tpl.booking.from);
+      setBookingUntil(tpl.booking.until);
+      if (tpl.scoring.kind === "time") setChangeover(Math.max(0, tpl.booking.roundMinutes - tpl.scoring.minutes));
+      else setRoundMin(tpl.booking.roundMinutes);
+    }
     if (tpl.playerIds?.length) setPicked(idsToPicks(tpl.playerIds));
     setAppliedTemplate(tpl.id);
   };
@@ -177,6 +190,7 @@ export function NewTournament() {
       playoffB: format === "groups" ? playoffB : undefined,
       thirdPlace: format === "groups" ? thirdPlace : undefined,
       noPlayoffs: format === "groups" && playoffs === "none" ? true : undefined,
+      booking,
       playerIds: templateWithPlayers ? picked.flatMap((p) => (p.playerId ? [p.playerId] : [])) : undefined,
       createdAt: Date.now(),
     };
@@ -382,6 +396,27 @@ export function NewTournament() {
         </div>
       </Section>
 
+      <Section title="Court booking" aside={<span className="text-xs text-mute">Optional</span>}>
+        <div className="grid grid-cols-2 gap-2">
+          <TextInput label="From" type="time" value={bookingFrom} onChange={(e) => setBookingFrom(e.target.value)} />
+          <TextInput label="Until" type="time" value={bookingUntil} onChange={(e) => setBookingUntil(e.target.value)} />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          {scoring.kind === "time" ? (
+            <>
+              <span className="text-sm text-mute">Changeover between rounds</span>
+              <Stepper value={changeover} onChange={setChangeover} min={0} max={15} suffix="min" />
+            </>
+          ) : (
+            <>
+              <span className="text-sm text-mute">Minutes per round, incl. changeover</span>
+              <Stepper value={roundMin} onChange={setRoundMin} min={5} max={90} suffix="min" />
+            </>
+          )}
+        </div>
+        {booking && <BookingPlan booking={booking} format={format} teamCount={teamCount} courts={courts.length} groupCount={groupCount} advance={advance} playoffs={playoffs} thirdPlace={thirdPlace} />}
+      </Section>
+
       <Section
         title={teamMode ? "Teams" : "Players"}
         aside={
@@ -520,5 +555,53 @@ function PickedChip({
       </button>
       <IconButton icon="x" label={`Remove ${p.name}`} className="size-7" onClick={onRemove} />
     </span>
+  );
+}
+
+function BookingPlan({
+  booking,
+  format,
+  teamCount,
+  courts,
+  groupCount,
+  advance,
+  playoffs,
+  thirdPlace,
+}: {
+  booking: { from: string; until: string; roundMinutes: number };
+  format: Format;
+  teamCount: number;
+  courts: number;
+  groupCount: number;
+  advance: number;
+  playoffs: "none" | "A" | "AB";
+  thirdPlace: boolean;
+}) {
+  const withPlayoffs = format === "groups" && playoffs !== "none";
+  const plan = estimate({ format, entrants: teamCount, courts, groupCount, advancePerGroup: advance, playoffs, thirdPlace });
+  const tm = timing(booking, withPlayoffs ? (plan.playoffRounds ?? 0) : 0);
+  return (
+    <div className="mt-3 rounded-2xl bg-accent/10 p-3.5 text-sm ring-1 ring-accent/30">
+      <div className="font-semibold">
+        {booking.from}–{booking.until}: {tm.totalRounds} rounds of {booking.roundMinutes} min
+      </div>
+      {withPlayoffs ? (
+        <div className="mt-1 text-mute">
+          Playoffs need {tm.playoffRounds} rounds, so play{" "}
+          <span className="font-semibold text-ink">{tm.groupRounds} group rounds</span> and start the playoffs by{" "}
+          <span className="font-semibold text-accent">{tm.playoffsBy}</span>.
+          {plan.groupRounds !== undefined && tm.groupRounds >= plan.groupRounds && " The full round robin fits."}
+        </div>
+      ) : (
+        format === "teams" &&
+        plan.groupRounds !== undefined && (
+          <div className="mt-1 text-mute">
+            {tm.totalRounds >= plan.groupRounds
+              ? "Everyone meets everyone within the booking."
+              : `Everyone meeting everyone takes ${plan.groupRounds} rounds; ${tm.totalRounds} fit.`}
+          </div>
+        )
+      )}
+    </div>
   );
 }

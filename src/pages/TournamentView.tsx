@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { backupTournament } from "../data/backup";
 import { deleteTournament, savePlayer, saveTournament, saveWithUndo, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
@@ -10,6 +10,7 @@ import {
   champion,
   currentRound,
   finish,
+  isRoundComplete,
   knockoutStarted,
   nextRound,
   nextStep,
@@ -38,8 +39,9 @@ import { type Id, isIndividual, isLeague, isTeamFormat, type Match, type Result,
 import { RoundClock } from "../ui/clock";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
-import { formatDate, formats } from "../ui/formats";
-import { Button, Icon, IconButton, PageHeader, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
+import { formatDate, formats, today } from "../ui/formats";
+import { playoffTiming, toMinutes } from "../domain/plan";
+import { Button, Icon, IconButton, PageHeader, plural, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
 import { Avatar, type Pick, PersonPicker } from "../ui/people";
 import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
 
@@ -157,6 +159,7 @@ function Matches({
     r.byes.map((id) => (isTeamFormat(t.format) ? teamName(t, id) : (participant(t, id)?.name ?? "?"))).join(", ");
   const earlier = t.rounds.slice(0, -1).reverse();
   const canScore = !finished;
+  const playoffClock = usePlayoffClock(t);
   // Counting taps aren't undo steps; saving the score is.
   /** Saves a score, checking first for the two easy mistakes. Returns false when cancelled. */
   const saveScore = (m: Match, result: Result | undefined) => {
@@ -227,19 +230,40 @@ function Matches({
 
       {!finished && (
         <div className="mb-8">
+          {playoffClock && (
+            <div
+              className={`mb-3 rounded-2xl px-4 py-3 text-sm ring-1 ${
+                playoffClock.due ? "bg-ball text-ball-ink ring-ball" : "bg-accent/10 ring-accent/30"
+              }`}
+            >
+              {playoffClock.due ? (
+                <span className="font-bold">Time to start the playoffs (by {playoffClock.by})</span>
+              ) : (
+                <>
+                  Start the playoffs by <span className="font-bold">{playoffClock.by}</span>, after group round{" "}
+                  {playoffClock.after} · {plural(playoffClock.left, "group round")} left
+                </>
+              )}
+            </div>
+          )}
           {step === "wait" && (
             <p className="rounded-2xl bg-glass px-4 py-3 text-center text-sm text-mute ring-1 ring-line">
               {open} score{open === 1 ? "" : "s"} left in this round
             </p>
           )}
           {step === "round" && (
-            <Button variant="primary" className="w-full py-4 text-base" onClick={() => update((x) => nextRound(x))}>
+            <Button
+              variant={playoffClock?.due ? "ghost" : "primary"}
+              className="w-full py-4 text-base"
+              onClick={() => update((x) => nextRound(x))}
+            >
               Next round <Icon name="chevron" />
             </Button>
           )}
           {step === "round" && t.format === "groups" && !t.noPlayoffs && !knockoutStarted(t) && (
             <Button
-              className="mt-2 w-full"
+              variant={playoffClock?.due ? "primary" : "ghost"}
+              className={`mt-2 w-full ${playoffClock?.due ? "py-4 text-base" : ""}`}
               icon="trophy"
               onClick={() => {
                 const left = pendingPairs(t).length;
@@ -334,6 +358,24 @@ function Table({ t, players }: { t: Tournament; players: { id: Id; name: string;
       </Section>
     </>
   );
+}
+
+/**
+ * With a court booking: when the playoffs have to start, how many group rounds are left,
+ * and whether it's time (the planned rounds are played, or the clock says so on the day).
+ */
+function usePlayoffClock(t: Tournament) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const tm = playoffTiming(t);
+  if (!tm || knockoutStarted(t) || t.status === "finished") return undefined;
+  const played = t.rounds.filter((r) => r.stage === "group" && isRoundComplete(t, r.index)).length;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const late = t.date === today() && nowMinutes >= toMinutes(tm.playoffsBy) && nowMinutes - toMinutes(tm.playoffsBy) < 12 * 60;
+  return { by: tm.playoffsBy, after: tm.groupRounds, left: Math.max(0, tm.groupRounds - played), due: played >= tm.groupRounds || late };
 }
 
 type PeopleSheet =

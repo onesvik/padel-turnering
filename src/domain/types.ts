@@ -123,6 +123,8 @@ export interface Tournament {
   thirdPlace?: boolean;
   /** groups format: just the group stage, no playoffs. */
   noPlayoffs?: boolean;
+  /** Court booking, to tell when the playoffs must start. */
+  booking?: { from: string; until: string; roundMinutes: number };
   status: "active" | "finished";
   createdAt: number;
 }
