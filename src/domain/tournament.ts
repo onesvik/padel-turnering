@@ -382,9 +382,13 @@ export function startKnockout(t: Tournament, rng: Rng = Math.random): Tournament
     }
     return bracket;
   };
-  const bracket = bracketFrom(tiersFor(0, advance));
+  const tiersA = tiersFor(0, advance);
+  const tiersB = t.playoffB ? tiersFor(advance, Math.max(...tables.map((tb) => tb.length))) : [];
+  // A single team left for the B playoff has nobody to play; it joins the A playoff as the lowest seed.
+  if (tiersB.flat().length === 1) tiersA.push(tiersB.flat());
+  const bracket = bracketFrom(tiersA);
   if (!bracket) return t;
-  const rest = t.playoffB ? bracketFrom(tiersFor(advance, Math.max(...tables.map((tb) => tb.length)))) : undefined;
+  const rest = tiersB.flat().length >= 2 ? bracketFrom(tiersB) : undefined;
   return nextRound({ ...t, bracket, bracketB: rest }, rng);
 }
 
@@ -493,6 +497,9 @@ export function withdrawTeam(t: Tournament, teamId: Id): Tournament {
 
   return { ...t, teams, matches: t.matches.filter((m) => m.result || !involved(m)) };
 }
+
+/** Courts from the next round on; matches already drawn keep their court (or wait if it's gone). */
+export const setCourts = (t: Tournament, courts: string[]): Tournament => ({ ...t, courts });
 
 export const finish = (t: Tournament): Tournament => ({ ...t, status: "finished" });
 export const reopen = (t: Tournament): Tournament => ({ ...t, status: "active" });

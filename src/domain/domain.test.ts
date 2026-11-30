@@ -383,3 +383,20 @@ describe("group table with unequal matches played", () => {
     expect(teamStandings(t).map((l) => l.id).slice(0, 2)).toEqual([x, y]);
   });
 });
+
+describe("B playoff with a single team left", () => {
+  it("puts that team into the A playoff as the lowest seed", () => {
+    const rng = seeded(41);
+    // 2 groups of 3 teams, 2 per group to A: one team per group would be left for B.
+    let t = createTournament(
+      base({ format: "groups", players: players(12), groupCount: 2, advancePerGroup: 2, playoffB: true, courts: ["1", "2", "3"] }),
+      rng,
+    );
+    t = withdrawTeam(t, teamStandings(t, 1).at(-1)!.id);
+    t = startKnockout(playRoundRobin(t, rng), rng);
+    expect(t.bracketB).toBeUndefined();
+    const lastOfA = teamStandings(t, 0)[2]!.id;
+    expect(t.bracket).toContain(lastOfA);
+    expect(t.bracket!.filter(Boolean)).toHaveLength(5);
+  });
+});

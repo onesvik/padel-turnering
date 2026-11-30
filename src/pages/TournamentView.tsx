@@ -24,6 +24,7 @@ import {
   resetClock,
   roundMatches,
   setActive,
+  setCourts,
   setLive,
   setResult,
   startClock,
@@ -37,7 +38,7 @@ import { RoundClock } from "../ui/clock";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
 import { formatDate, formats } from "../ui/formats";
-import { Button, Icon, IconButton, PageHeader, Section, Segmented, Sheet, TextInput } from "../ui/kit";
+import { Button, Icon, IconButton, PageHeader, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
 import { Avatar, type Pick, PersonPicker } from "../ui/people";
 import { Bracket, IndividualTable, TeamTable } from "../ui/tables";
 
@@ -156,12 +157,27 @@ function Matches({
   const earlier = t.rounds.slice(0, -1).reverse();
   const canScore = !finished;
   // Counting taps aren't undo steps; saving the score is.
+  /** Saves a score, checking first for the two easy mistakes. Returns false when cancelled. */
+  const saveScore = (m: Match, result: Result | undefined) => {
+    if (result && !result.walkover && result.a === 0 && result.b === 0 && !confirm("Save 0–0? It counts as a played match."))
+      return false;
+    if (
+      m.stage !== "knockout" &&
+      knockoutStarted(t) &&
+      !confirm(
+        "The playoffs have started. Changing a group result updates the table but not who is in which playoff or the draw. To redo the draw, use Undo back to before the playoffs started. Save anyway?",
+      )
+    )
+      return false;
+    update((x) => setResult(x, m.id, result));
+    return true;
+  };
   const scoreProps = (m: Match) =>
     canScore
       ? {
           onOpen: () => setScoring(m),
           onLive: (live: { a: number; b: number } | undefined) => update((x) => setLive(x, m.id, live), false),
-          onSave: (result: Result) => update((x) => setResult(x, m.id, result)),
+          onSave: (result: Result) => saveScore(m, result),
         }
       : {};
 
@@ -289,7 +305,7 @@ function Matches({
         m={scoring}
         onClose={() => setScoring(undefined)}
         onSave={(result) => {
-          if (scoring) update((x) => setResult(x, scoring.id, result));
+          if (scoring && !saveScore(scoring, result)) return;
           setScoring(undefined);
         }}
       />
@@ -551,12 +567,58 @@ function Menu({
   update: Update;
 }) {
   const navigate = useNavigate();
+  const [editingCourts, setEditingCourts] = useState(false);
+  const [courts, setCourtNames] = useState(t.courts);
+  if (editingCourts) {
+    return (
+      <Sheet open={open} onClose={() => { setEditingCourts(false); onClose(); }} title="Courts">
+        <p className="mb-3 text-sm text-mute">Changes apply from the next round. Matches already drawn stay where they are.</p>
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-semibold">Number of courts</span>
+          <Stepper
+            value={courts.length}
+            min={1}
+            max={16}
+            onChange={(n) => setCourtNames((cs) => Array.from({ length: n }, (_, i) => cs[i] ?? `Court ${i + 1}`))}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {courts.map((c, i) => (
+            <TextInput key={i} value={c} aria-label={`Court ${i + 1} name`} onChange={(e) => setCourtNames((cs) => cs.map((x, j) => (j === i ? e.target.value : x)))} />
+          ))}
+        </div>
+        <Button
+          variant="primary"
+          className="mt-4 w-full py-3.5"
+          disabled={courts.some((c) => !c.trim())}
+          onClick={() => {
+            update((x) => setCourts(x, courts.map((c) => c.trim())));
+            setEditingCourts(false);
+            onClose();
+          }}
+        >
+          Save courts
+        </Button>
+      </Sheet>
+    );
+  }
   return (
     <Sheet open={open} onClose={onClose} title={t.name}>
       <p className="mb-4 text-sm text-mute">
         {formatDate(t.date)} · {t.courts.join(", ")}
       </p>
       <div className="grid gap-2">
+        {t.status === "active" && (
+          <Button
+            icon="edit"
+            onClick={() => {
+              setCourtNames(t.courts);
+              setEditingCourts(true);
+            }}
+          >
+            Courts
+          </Button>
+        )}
         {t.status === "active" ? (
           <Button
             icon="flag"
