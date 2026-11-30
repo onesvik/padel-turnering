@@ -10,7 +10,7 @@ import {
   shuffle,
 } from "./schedule";
 import { outcome } from "./scoring";
-import { individualStandings, teamStandings } from "./standings";
+import { individualStandings, type Line, teamStandings } from "./standings";
 import {
   type Format,
   type Id,
@@ -47,7 +47,7 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
   const teams: Team[] = [];
   if (isTeamFormat(input.format)) {
     for (let i = 0; i + 1 < participants.length; i += 2) {
-      teams.push({ id: newId(), memberIds: [participants[i]!.id, participants[i + 1]!.id], withdrawn: false });
+      teams.push({ id: newId(), memberIds: [participants[i]!.id, participants[i + 1]!.id], withdrawn: false, lot: rng() });
     }
     if (input.format === "groups") {
       const groupCount = input.groupCount ?? 1;
@@ -119,6 +119,33 @@ export function pendingPairs(t: Tournament): [Id, Id][] {
   }
   return out;
 }
+
+/**
+ * Planned order of round-robin matches (circle method per group, groups interleaved), so that
+ * wherever the organizer stops the group stage, everyone has played about as many matches.
+ */
+export function fixtureOrder(t: Tournament): Map<string, number> {
+  const order = new Map<string, number>();
+  const groups = t.format === "groups" ? (t.groupCount ?? 1) : 1;
+  for (let g = 0; g < groups; g++) {
+    const ids: (Id | null)[] = activeTeams(t)
+      .filter((tm) => t.format !== "groups" || tm.group === g)
+      .map((tm) => tm.id);
+    if (ids.length % 2) ids.push(null);
+    const n = ids.length;
+    for (let r = 0; r < n - 1; r++) {
+      for (let i = 0; i < n / 2; i++) {
+        const x = ids[i];
+        const y = ids[n - 1 - i];
+        if (x && y) order.set(pairKey(x, y), r * 10_000 + i * 100 + g);
+      }
+      ids.splice(1, 0, ids.pop() ?? null);
+    }
+  }
+  return order;
+}
+
+export const pairKey = (x: Id, y: Id) => (x < y ? `${x}|${y}` : `${y}|${x}`);
 
 export const knockoutStarted = (t: Tournament) => t.bracket !== undefined;
 
@@ -231,7 +258,7 @@ export function nextRound(t: Tournament, rng: Rng = Math.random): Tournament {
   if (!knockoutStarted(t)) {
     const stage: Stage = t.format === "groups" ? "group" : "main";
     const played = countPlayed(t, (m) => [m.teamA, m.teamB].filter((x): x is Id => !!x));
-    const pairs = roundRobinRound(pendingPairs(t), played, courts, rng);
+    const pairs = roundRobinRound(pendingPairs(t), played, courts, rng, fixtureOrder(t));
     const busy = new Set(pairs.flat());
     const byes = activeTeams(t)
       .filter((tm) => !busy.has(tm.id))
@@ -244,48 +271,68 @@ export function nextRound(t: Tournament, rng: Rng = Math.random): Tournament {
     );
   }
 
-  // Knockout: each playoff moves to its next bracket round once the previous one is decided.
-  // A and B run side by side; the 3rd place match goes alongside the final.
-  const matches: Match[] = [];
-  const byes: Id[] = [];
-  const knockoutMatch = (x: Id, y: Id, extra: Partial<Match>) => {
-    const m = { ...teamMatch(t, x, y, index, 0, "knockout"), ...extra };
-    const wx = team(t, x)?.withdrawn;
-    const wy = team(t, y)?.withdrawn;
-    if (wx || wy) {
-      m.result = { a: 0, b: 0, walkover: wx ? "b" : "a" };
-      m.court = -1;
-    }
-    matches.push(m);
-  };
+  // Knockout: every match whose two teams are known is ready. Each round takes as many as
+  // there are courts: earlier stages first (furthest from the final), finals before 3rd place
+  // matches, and the B playoff before the A playoff, so the A final comes last.
+  interface Ready {
+    playoff: Playoff;
+    x: Id;
+    y: Id;
+    bracketRound: number;
+    left: number;
+    slot?: number;
+    bronze?: boolean;
+  }
+  const ready: Ready[] = [];
   for (const playoff of playoffs(t)) {
     const bracket = bracketOf(t, playoff)!;
     const pm = playoffMatches(t, playoff);
-    const bracketRound = new Set(pm.filter((m) => !m.bronze).map((m) => m.bracketRound)).size;
-    if (bracketRound < bracketRounds(bracket)) {
-      const entrants = bracketEntrants(bracket, pm, bracketRound);
-      if (!entrants.some((e) => e === undefined)) {
-        for (let slot = 0; slot * 2 < entrants.length; slot++) {
-          const x = entrants[slot * 2];
-          const y = entrants[slot * 2 + 1];
-          if (x && y) knockoutMatch(x, y, { playoff, bracketRound, slot });
-          else if (x || y) byes.push((x ?? y)!);
-        }
+    const total = bracketRounds(bracket);
+    for (let r = 0; r < total; r++) {
+      const entrants = bracketEntrants(bracket, pm, r);
+      for (let slot = 0; slot * 2 < entrants.length; slot++) {
+        const x = entrants[slot * 2];
+        const y = entrants[slot * 2 + 1];
+        if (!x || !y || pm.some((m) => !m.bronze && m.bracketRound === r && m.slot === slot)) continue;
+        ready.push({ playoff, x, y, bracketRound: r, left: total - r, slot });
       }
     }
     const losers = t.thirdPlace && !bronzeMatch(t, playoff) ? semiLosers(t, playoff) : undefined;
-    if (losers) knockoutMatch(losers[0], losers[1], { playoff, bronze: true, bracketRound: bracketRounds(bracket) - 1 });
+    if (losers) ready.push({ playoff, x: losers[0], y: losers[1], bracketRound: total - 1, left: 1, bronze: true });
   }
-  if (matches.length === 0) return t;
-  // More matches than courts (A and B playoffs together): the rest wait off court (-1) as "next up".
+  ready.sort(
+    (p, q) =>
+      q.left - p.left ||
+      Number(!!p.bronze) - Number(!!q.bronze) ||
+      (p.playoff === q.playoff ? 0 : p.playoff === "B" ? -1 : 1) ||
+      (p.slot ?? 0) - (q.slot ?? 0),
+  );
+  const matches: Match[] = [];
   let court = 0;
-  for (const m of matches) if (m.court !== -1) m.court = court < courts ? court++ : -1;
-  return withRound(t, "knockout", byes, matches);
+  for (const r of ready) {
+    const wx = team(t, r.x)?.withdrawn;
+    const wy = team(t, r.y)?.withdrawn;
+    const walkover = wx || wy;
+    if (!walkover && court >= courts) continue;
+    const m: Match = {
+      ...teamMatch(t, r.x, r.y, index, walkover ? -1 : court++, "knockout"),
+      playoff: r.playoff,
+      bracketRound: r.bracketRound,
+      slot: r.slot,
+      bronze: r.bronze,
+    };
+    if (walkover) m.result = { a: 0, b: 0, walkover: wx ? "b" : "a" };
+    matches.push(m);
+  }
+  return withRound(t, "knockout", [], matches);
 }
 
 /**
  * Top `advancePerGroup` of each group go to the A playoff, everyone else to the B playoff
- * (when on). Seeded group winners first, then runners-up, … → A1 v B2, B1 v A2.
+ * (when on). Seeds go by group position, and teams with the same position are compared across
+ * groups per match played (points, difference, points scored, lot), so the best group winner
+ * is seed 1 and meets the weakest qualifier. First-round pairs from the same group are
+ * swapped with a team of the same position where possible.
  */
 export function startKnockout(t: Tournament, rng: Rng = Math.random): Tournament {
   const groups = t.groupCount ?? 1;
@@ -293,23 +340,52 @@ export function startKnockout(t: Tournament, rng: Rng = Math.random): Tournament
   const tables = Array.from({ length: groups }, (_, g) =>
     teamStandings(t, g).filter((l) => !team(t, l.id)?.withdrawn),
   );
-  const seedsFor = (from: number, to: number) => {
-    const seeds: Id[] = [];
+  const perMatch = (n: number, played: number) => (played ? n / played : 0);
+  const compare = (x: Line, y: Line) =>
+    perMatch(y.won * 2 + y.drawn, y.played) - perMatch(x.won * 2 + x.drawn, x.played) ||
+    perMatch(y.pointsFor - y.pointsAgainst, y.played) - perMatch(x.pointsFor - x.pointsAgainst, x.played) ||
+    perMatch(y.pointsFor, y.played) - perMatch(x.pointsFor, x.played) ||
+    (team(t, x.id)?.lot ?? 0) - (team(t, y.id)?.lot ?? 0);
+  const tiersFor = (from: number, to: number) => {
+    const tiers: Id[][] = [];
     for (let rank = from; rank < to; rank++) {
-      for (const table of tables) {
+      const tier = tables.flatMap((table) => {
         const line = table[rank];
-        if (line) seeds.push(line.id);
+        return line ? [line] : [];
+      });
+      tier.sort(compare);
+      if (tier.length) tiers.push(tier.map((l) => l.id));
+    }
+    return tiers;
+  };
+  const bracketFrom = (tiers: Id[][]) => {
+    const seeds = tiers.flat();
+    if (seeds.length < 2) return undefined;
+    const bracket = buildBracket(seeds);
+    const groupOf = (id: Id | null) => (id ? team(t, id)?.group : undefined);
+    const tierOf = (id: Id) => tiers.findIndex((tier) => tier.includes(id));
+    const clash = (i: number) => {
+      const x = bracket[i - (i % 2)];
+      const y = bracket[i - (i % 2) + 1];
+      return !!x && !!y && groupOf(x) === groupOf(y);
+    };
+    for (let i = 1; i < bracket.length; i += 2) {
+      if (!clash(i)) continue;
+      const low = bracket[i]!;
+      for (let j = 1; j < bracket.length; j += 2) {
+        const other = bracket[j];
+        if (j === i || !other || tierOf(other) !== tierOf(low)) continue;
+        [bracket[i], bracket[j]] = [other, low];
+        if (!clash(i) && !clash(j)) break;
+        [bracket[i], bracket[j]] = [low, other];
       }
     }
-    return seeds;
+    return bracket;
   };
-  const seedsA = seedsFor(0, advance);
-  if (seedsA.length < 2) return t;
-  const seedsB = t.playoffB ? seedsFor(advance, Math.max(...tables.map((tb) => tb.length))) : [];
-  return nextRound(
-    { ...t, bracket: buildBracket(seedsA), bracketB: seedsB.length >= 2 ? buildBracket(seedsB) : undefined },
-    rng,
-  );
+  const bracket = bracketFrom(tiersFor(0, advance));
+  if (!bracket) return t;
+  const rest = t.playoffB ? bracketFrom(tiersFor(advance, Math.max(...tables.map((tb) => tb.length)))) : undefined;
+  return nextRound({ ...t, bracket, bracketB: rest }, rng);
 }
 
 /** Throws the current round away and draws it again (only before any score is in). */
@@ -375,7 +451,7 @@ export function addTeam(t: Tournament, players: [{ playerId?: Id; name: string }
     const sizes = Array.from({ length: t.groupCount ?? 1 }, (_, g) => activeTeams(t).filter((tm) => tm.group === g).length);
     group = sizes.indexOf(Math.min(...sizes));
   }
-  const newTeam: Team = { id: newId(), memberIds: [p1.id, p2.id], withdrawn: false, group };
+  const newTeam: Team = { id: newId(), memberIds: [p1.id, p2.id], withdrawn: false, group, lot: Math.random() };
   return { ...t, participants: [...t.participants, p1, p2], teams: [...t.teams, newTeam] };
 }
 

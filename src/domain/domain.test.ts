@@ -268,3 +268,92 @@ describe("stats", () => {
     expect(h.against.matches + h.together.matches).toBe(2);
   });
 });
+
+describe("the 16-team day (2 groups of 8, 4 courts)", () => {
+  it("plays 8 group rounds with 4 matches each, then B quarters, A quarters, semis, finals + 3rd place", () => {
+    const rng = seeded(21);
+    let t = createTournament(
+      base({
+        format: "groups",
+        players: players(32),
+        groupCount: 2,
+        advancePerGroup: 4,
+        playoffB: true,
+        thirdPlace: true,
+        courts: ["1", "2", "3", "4"],
+        scoring: { kind: "time", minutes: 12, unit: "sets" },
+      }),
+      rng,
+    );
+    for (let r = 1; r < 8; r++) t = nextRound(playRound(t, (m) => m.court % 2 === 1), rng);
+    t = playRound(t, (m) => m.court % 2 === 1);
+    expect(t.rounds).toHaveLength(8);
+    const played = new Map<string, number>();
+    for (const m of t.matches) for (const id of [m.teamA!, m.teamB!]) played.set(id, (played.get(id) ?? 0) + 1);
+    expect([...played.values()].every((n) => n === 4)).toBe(true);
+    expect(new Set(t.matches.map((m) => [m.teamA, m.teamB].sort().join())).size).toBe(32);
+    for (const r of t.rounds) {
+      const ms = roundMatches(t, r.index);
+      expect(ms).toHaveLength(4);
+      expect(ms.filter((m) => t.teams.find((tm) => tm.id === m.teamA)?.group === 0)).toHaveLength(2);
+    }
+
+    // Stop the group stage early: round robin isn't finished, the playoffs start anyway.
+    expect(pendingPairs(t).length).toBeGreaterThan(0);
+    t = startKnockout(t, rng);
+    const ko = (round: number) => roundMatches(t, round);
+    expect(ko(8).map((m) => m.playoff)).toEqual(["B", "B", "B", "B"]);
+    const groupOf = (id?: string) => t.teams.find((tm) => tm.id === id)?.group;
+    for (const m of ko(8)) expect(groupOf(m.teamA)).not.toBe(groupOf(m.teamB));
+    t = nextRound(playRound(t), rng);
+    expect(ko(9).map((m) => m.playoff)).toEqual(["A", "A", "A", "A"]);
+    for (const m of ko(9)) expect(groupOf(m.teamA)).not.toBe(groupOf(m.teamB));
+    t = nextRound(playRound(t), rng);
+    expect(ko(10).map((m) => m.playoff).sort()).toEqual(["A", "A", "B", "B"]);
+    t = nextRound(playRound(t), rng);
+    expect(ko(11)).toHaveLength(4);
+    expect(ko(11).filter((m) => m.bronze)).toHaveLength(2);
+    t = playRound(t);
+    expect(t.rounds).toHaveLength(12);
+    expect(nextStep(t)).toBe("done");
+  });
+
+  it("makes the best group winner seed 1, facing the weakest qualifier", () => {
+    const rng = seeded(22);
+    let t = createTournament(
+      base({ format: "groups", players: players(16), groupCount: 2, advancePerGroup: 4, courts: ["1", "2", "3", "4"] }),
+      rng,
+    );
+    t = playRoundRobin(t, rng);
+    t = startKnockout(t, rng);
+    const seed1 = t.bracket![0]!;
+    const winners = [0, 1].map((g) => teamStandings(t, g)[0]!);
+    const lot = (id: string) => t.teams.find((tm) => tm.id === id)?.lot ?? 0;
+    const per = (n: number, p: number) => n / p;
+    const best = [...winners].sort(
+      (x, y) =>
+        per(y.won * 2 + y.drawn, y.played) - per(x.won * 2 + x.drawn, x.played) ||
+        per(y.pointsFor - y.pointsAgainst, y.played) - per(x.pointsFor - x.pointsAgainst, x.played) ||
+        per(y.pointsFor, y.played) - per(x.pointsFor, x.played) ||
+        lot(x.id) - lot(y.id),
+    )[0]!;
+    expect(seed1).toBe(best.id);
+    const fourths = [0, 1].map((g) => teamStandings(t, g)[3]!.id);
+    expect(fourths).toContain(t.bracket![1]);
+  });
+});
+
+describe("level scores", () => {
+  it("count as a draw unless a winner is picked", () => {
+    expect(outcome({ a: 2, b: 2 })).toBe("draw");
+    expect(outcome({ a: 2, b: 2, winner: "b" })).toBe("b");
+    const rng = seeded(23);
+    let t = createTournament(base({ format: "teams", players: players(4), courts: ["1"] }), rng);
+    const m = t.matches[0]!;
+    t = setResult(t, m.id, { a: 2, b: 2, winner: "a" });
+    const [first, second] = teamStandings(t);
+    expect(first!.id).toBe(m.teamA);
+    expect([first!.won, second!.lost]).toEqual([1, 1]);
+    expect(first!.pointsFor - first!.pointsAgainst).toBe(0);
+  });
+});

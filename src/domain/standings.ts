@@ -55,7 +55,10 @@ export function individualStandings(t: Tournament): IndividualLine[] {
     );
 }
 
-/** Fixed teams and group stage: wins, then point difference, points scored, head-to-head. Withdrawn teams last. */
+/**
+ * Fixed teams and group stage: points (win 2, draw 1), then difference, points scored,
+ * head-to-head, and finally the lot drawn at the start. Withdrawn teams last.
+ */
 export function teamStandings(t: Tournament, group?: number): Line[] {
   const teams = t.teams.filter((team) => group === undefined || team.group === group);
   const lines = new Map<Id, Line>(teams.map((team) => [team.id, emptyLine(team.id)]));
@@ -78,12 +81,14 @@ export function teamStandings(t: Tournament, group?: number): Line[] {
   };
   const points = (l: Line) => l.won * 2 + l.drawn;
   const withdrawn = (id: Id) => (t.teams.find((tm) => tm.id === id)?.withdrawn ? 1 : 0);
+  const lot = (id: Id) => t.teams.find((tm) => tm.id === id)?.lot ?? 0;
   return [...lines.values()].sort(
     (x, y) =>
       withdrawn(x.id) - withdrawn(y.id) ||
       points(y) - points(x) ||
       y.pointsFor - y.pointsAgainst - (x.pointsFor - x.pointsAgainst) ||
       y.pointsFor - x.pointsFor ||
-      headToHead(y.id, x.id),
+      headToHead(y.id, x.id) ||
+      lot(x.id) - lot(y.id),
   );
 }

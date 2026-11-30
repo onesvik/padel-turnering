@@ -103,6 +103,9 @@ export function TeamTable({ t, group, cutoff }: { t: Tournament; group?: number;
           </div>
         );
       })}
+      <div className="border-t border-line px-3 py-2 text-xs text-mute">
+        Win 2, draw 1. Ties: difference, then scored, head-to-head, and a lot drawn at the start.
+      </div>
     </div>
   );
 }

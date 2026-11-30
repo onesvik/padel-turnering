@@ -4,6 +4,7 @@ export type Outcome = Side | "draw";
 
 export function outcome(result: Result): Outcome {
   if (result.walkover) return result.walkover;
+  if (result.winner) return result.winner;
   if (result.sets) {
     let a = 0;
     let b = 0;
@@ -82,6 +83,7 @@ export function describeScoring(scoring: Scoring): string {
 
 export function formatResult(result: Result): string {
   if (result.walkover) return "W/O";
+  if (result.winner && result.a === result.b) return `${result.a}-${result.b} (${result.winner === "a" ? "A" : "B"} won)`;
   if (result.sets) return result.sets.map(([a, b]) => `${a}-${b}`).join(" ");
   return `${result.a}-${result.b}`;
 }

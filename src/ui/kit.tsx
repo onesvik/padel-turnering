@@ -25,6 +25,7 @@ const paths = {
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   swap: "M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7",
   tv: "M3 5h18v12H3zM8 21h8M12 17v4",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11",
   expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
 } as const;
 

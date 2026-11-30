@@ -299,6 +299,7 @@ export function NewTournament() {
                 options={[
                   { value: "points", label: "Count points" },
                   { value: "games", label: "Count games" },
+                  { value: "sets", label: "Count sets" },
                 ]}
               />
             </>
