@@ -34,7 +34,7 @@ import {
   teamName,
   withdrawTeam,
 } from "../domain/tournament";
-import { type Id, isTeamFormat, type Match, type Result, type Round, type Tournament } from "../domain/types";
+import { type Id, isIndividual, isLeague, isTeamFormat, type Match, type Result, type Round, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
@@ -114,7 +114,7 @@ function Winner({ t, players }: { t: Tournament; players: { id: Id; photo?: stri
     name = c && teamName(t, c);
     const b = playoffWinner(t, "B");
     runnerUp = b && `B playoff: ${teamName(t, b)}`;
-  } else if (t.format === "teams") {
+  } else if (isLeague(t.format)) {
     const top = teamStandings(t)[0];
     name = top?.played ? teamName(t, top.id) : undefined;
   } else {
@@ -237,7 +237,7 @@ function Matches({
               Next round <Icon name="chevron" />
             </Button>
           )}
-          {step === "round" && t.format === "groups" && !knockoutStarted(t) && (
+          {step === "round" && t.format === "groups" && !t.noPlayoffs && !knockoutStarted(t) && (
             <Button
               className="mt-2 w-full"
               icon="trophy"
@@ -260,7 +260,7 @@ function Matches({
               Finish tournament
             </Button>
           )}
-          {step === "round" && (t.format === "americano" || t.format === "mexicano") && (
+          {step === "round" && (isIndividual(t.format) || t.format === "teamMexicano") && (
             <Button variant="quiet" className="mt-2 w-full" icon="flag" onClick={() => update(finish)}>
               Finish here
             </Button>
@@ -315,8 +315,8 @@ function Matches({
 }
 
 function Table({ t, players }: { t: Tournament; players: { id: Id; name: string; photo?: string; createdAt: number }[] }) {
-  if (t.format === "americano" || t.format === "mexicano") return <IndividualTable t={t} players={players} />;
-  if (t.format === "teams") return <TeamTable t={t} />;
+  if (isIndividual(t.format)) return <IndividualTable t={t} players={players} />;
+  if (isLeague(t.format)) return <TeamTable t={t} />;
   return (
     <>
       {knockoutStarted(t) &&

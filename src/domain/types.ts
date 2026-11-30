@@ -11,7 +11,13 @@ export interface Player {
   createdAt: number;
 }
 
-export type Format = "americano" | "mexicano" | "teams" | "groups";
+/**
+ * - americano / mexicano: new partner every round, ranked per player.
+ * - teams: fixed partners, every team meets every team ("Team Americano").
+ * - teamMexicano: fixed partners, teams meet by the table each round (1 v 2, 3 v 4).
+ * - groups: fixed partners, round robin in groups, then playoffs.
+ */
+export type Format = "americano" | "mexicano" | "teams" | "teamMexicano" | "groups";
 
 /**
  * - points/games "total": a fixed number of points is played (e.g. 24 → 15-9).
@@ -115,8 +121,13 @@ export interface Tournament {
   playoffB?: boolean;
   /** groups format: semi-final losers play for 3rd place. */
   thirdPlace?: boolean;
+  /** groups format: just the group stage, no playoffs. */
+  noPlayoffs?: boolean;
   status: "active" | "finished";
   createdAt: number;
 }
 
-export const isTeamFormat = (format: Format) => format === "teams" || format === "groups";
+export const isTeamFormat = (format: Format) => format !== "americano" && format !== "mexicano";
+export const isIndividual = (format: Format) => !isTeamFormat(format);
+/** Fixed partners ranked in one table, no playoffs. */
+export const isLeague = (format: Format) => format === "teams" || format === "teamMexicano";

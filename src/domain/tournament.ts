@@ -40,6 +40,7 @@ export interface NewTournament {
   advancePerGroup?: number;
   playoffB?: boolean;
   thirdPlace?: boolean;
+  noPlayoffs?: boolean;
 }
 
 export function createTournament(input: NewTournament, rng: Rng = Math.random): Tournament {
@@ -73,6 +74,7 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
     advancePerGroup: input.format === "groups" ? (input.advancePerGroup ?? 2) : undefined,
     playoffB: input.format === "groups" ? input.playoffB : undefined,
     thirdPlace: input.format === "groups" ? input.thirdPlace : undefined,
+    noPlayoffs: input.format === "groups" && input.noPlayoffs ? true : undefined,
     status: "active",
     createdAt: Date.now(),
   };
@@ -160,7 +162,8 @@ export function nextStep(t: Tournament): NextStep {
     return t.participants.filter((p) => p.active).length >= 4 ? "round" : "done";
   }
   if (t.format === "teams") return pendingPairs(t).length ? "round" : "done";
-  if (!knockoutStarted(t)) return pendingPairs(t).length ? "round" : "knockout";
+  if (t.format === "teamMexicano") return activeTeams(t).length >= 2 ? "round" : "done";
+  if (!knockoutStarted(t)) return pendingPairs(t).length ? "round" : t.noPlayoffs ? "done" : "knockout";
   return playoffs(t).every((p) => playoffDone(t, p)) ? "done" : "round";
 }
 
@@ -252,6 +255,22 @@ export function nextRound(t: Tournament, rng: Rng = Math.random): Tournament {
       pairings = mexicanoPairings([...playing].sort((x, y) => rank.indexOf(x) - rank.indexOf(y)));
     }
     const matches = pairings.map((p, court): Match => ({ id: newId(), round: index, court, a: p.a, b: p.b, stage: "main" }));
+    return withRound(t, "main", byes, matches);
+  }
+
+  if (t.format === "teamMexicano") {
+    // Teams that have played the most sit out when courts are short; the rest meet by the
+    // table, 1 v 2, 3 v 4 (random in the first round).
+    const ids = activeTeams(t).map((tm) => tm.id);
+    const slots = Math.min(courts, Math.floor(ids.length / 2));
+    if (slots === 0) return t;
+    const played = countPlayed(t, (m) => [m.teamA, m.teamB].filter((x): x is Id => !!x));
+    const byes = pickByes(ids, ids.length - slots * 2, played, countByes(t), rng);
+    const rank = teamStandings(t).map((l) => l.id);
+    const playing = ids.filter((id) => !byes.includes(id));
+    const order = index === 0 ? shuffle(playing, rng) : playing.sort((x, y) => rank.indexOf(x) - rank.indexOf(y));
+    const matches: Match[] = [];
+    for (let i = 0; i + 1 < order.length; i += 2) matches.push(teamMatch(t, order[i]!, order[i + 1]!, index, matches.length, "main"));
     return withRound(t, "main", byes, matches);
   }
 

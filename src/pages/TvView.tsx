@@ -4,7 +4,7 @@ import { usePlayers, useTournament } from "../data/store";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import { champion, currentRound, knockoutStarted, participant, playoffs, playoffWinner, roundMatches, teamName } from "../domain/tournament";
-import { isTeamFormat, type Tournament } from "../domain/types";
+import { isIndividual, isLeague, isTeamFormat, type Tournament } from "../domain/types";
 import { RoundClock } from "../ui/clock";
 import { CourtCard } from "../ui/court";
 import { formats } from "../ui/formats";
@@ -31,7 +31,7 @@ function winnerName(t: Tournament) {
     return c && teamName(t, c);
   }
   if (t.status !== "finished") return undefined;
-  if (t.format === "teams") {
+  if (isLeague(t.format)) {
     const top = teamStandings(t)[0];
     return top?.played ? teamName(t, top.id) : undefined;
   }
@@ -140,9 +140,9 @@ export function TvView() {
           <h2 className="mb-2 text-sm font-bold tracking-[0.18em] text-mute uppercase">
             {knockoutStarted(t) ? "Knockout" : "Standings"}
           </h2>
-          {t.format === "americano" || t.format === "mexicano" ? (
+          {isIndividual(t.format) ? (
             <IndividualTable t={t} players={players} />
-          ) : t.format === "teams" ? (
+          ) : isLeague(t.format) ? (
             <TeamTable t={t} />
           ) : knockoutStarted(t) ? (
             (() => {
