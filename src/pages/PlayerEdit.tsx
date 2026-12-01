@@ -244,7 +244,7 @@ export function PlayerEdit() {
           icon="trash"
           className="mt-3 w-full"
           onClick={() => {
-            if (!confirmDelete(existing.name, "Their results stay in old tournaments, but this profile, its Elo and its stats go.")) return;
+            if (!confirmDelete(existing.name)) return;
             void deletePlayer(existing.id).then(() => navigate("/players", { replace: true }));
           }}
         >
