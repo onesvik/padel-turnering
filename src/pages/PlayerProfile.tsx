@@ -94,23 +94,23 @@ export function PlayerProfile() {
         </Empty>
       ) : (
         <>
-          <Card className="mb-2 px-4 py-6 text-center">
+          <div className="mb-4 py-4 text-center">
             <div className="flex items-baseline justify-center gap-2 font-display text-7xl leading-none font-extrabold text-accent uppercase tabular">
               <span>Elo</span>
               <span>{Math.round(elo?.rating ?? eloStart)}</span>
             </div>
-            <div className="mt-2 text-sm text-mute tabular">
-              {rank
-                ? [
-                    `#${rank} of ${rated.length} in the club`,
-                    `peak ${Math.round(elo!.peak)}`,
-                    lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "Starting rating · moves after the first match"}
-            </div>
-          </Card>
+            {rank && (
+              <div className="mt-2 text-sm text-mute tabular">
+                {[
+                  `#${rank} of ${rated.length} in the club`,
+                  `peak ${Math.round(elo!.peak)}`,
+                  lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            )}
+          </div>
 
           {s.matches === 0 ? (
             <Empty icon="chart" title="No matches yet">
