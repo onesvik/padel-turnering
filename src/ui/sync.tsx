@@ -47,8 +47,10 @@ export function ClubCodeForm({ join }: { join: ReturnType<typeof useJoinClub> })
         }}
       >
         <TextInput
-          type="password"
           autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="Club code"
           aria-label="Club code"
           value={join.code}
