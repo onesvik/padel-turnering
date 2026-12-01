@@ -10,7 +10,8 @@ import { TournamentView } from "./pages/TournamentView";
 import { TvView } from "./pages/TvView";
 import { Tournaments } from "./pages/Tournaments";
 import { Icon, type IconName } from "./ui/kit";
-import { SyncBadge } from "./ui/sync";
+import { useClubGate } from "./data/sync";
+import { ClubGate, SyncBadge } from "./ui/sync";
 
 const tabs: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Play", icon: "ball" },
@@ -20,6 +21,7 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
 
 export function App() {
   const { pathname } = useLocation();
+  const gate = useClubGate();
   const showTabs = tabs.some((t) => t.to === pathname);
   if (pathname.endsWith("/tv")) {
     return (
@@ -28,6 +30,8 @@ export function App() {
       </Routes>
     );
   }
+  if (gate === "loading") return null;
+  if (gate === "ask") return <ClubGate />;
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
       <SyncBadge />

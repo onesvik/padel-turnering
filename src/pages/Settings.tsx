@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
 import { exportBackup, importBackup } from "../data/store";
-import { checkCode, clubName, connect, disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
-import { Button, Card, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
-import { SyncDot, syncLabel } from "../ui/sync";
+import { disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
+import { Button, Card, PageHeader, Section, Segmented } from "../ui/kit";
+import { ClubCodeForm, SyncDot, syncLabel, useJoinClub } from "../ui/sync";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
 
 const when = (iso: string) =>
@@ -152,36 +152,11 @@ export function Settings() {
 function ClubSync() {
   const sync = useSyncState();
   const [connected, setConnected] = useState<boolean>();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
   useEffect(() => {
     void getClubCode().then((c) => setConnected(!!c));
   }, [sync.status]);
 
-  const join = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const { club, other } = await checkCode(code);
-      if (
-        other &&
-        !confirm(
-          `This device has ${clubName(other)}'s players and tournaments. Switching to ${clubName(club)} removes them from this device and downloads ${clubName(club)}'s instead. ${clubName(other)} keeps its copy on the server, so entering its code again brings it back. Continue?`,
-        )
-      ) {
-        return;
-      }
-      await connect(code);
-      setCode("");
-      setConnected(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't connect");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const join = useJoinClub(() => setConnected(true));
 
   if (connected === undefined) return null;
 
@@ -203,7 +178,7 @@ function ClubSync() {
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm("Stop syncing on this device? Everything stays here, but changes are no longer shared.")) {
+                if (confirm("Leave the club on this device? Everything stays here, but changes are no longer shared, and the app asks for a club code again.")) {
                   void disconnect().then(() => setConnected(false));
                 }
               }}
@@ -219,25 +194,7 @@ function ClubSync() {
             uploaded too, and replaces the club's copy of the same records. Switching to another club later swaps this
             device's data for that club's.
           </p>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void join();
-            }}
-          >
-            <TextInput
-              type="password"
-              autoComplete="off"
-              placeholder="Club code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-            <Button type="submit" variant="primary" disabled={busy || !code.trim()}>
-              Connect
-            </Button>
-          </form>
-          {error && <p className="text-loss">{error}</p>}
+          <ClubCodeForm join={join} />
         </Card>
       )}
     </Section>
