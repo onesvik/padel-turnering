@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { useTournaments } from "../data/store";
+import { useClubName } from "../data/sync";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import { champion, teamName } from "../domain/tournament";
@@ -24,13 +25,14 @@ function leader(t: Tournament): string | undefined {
 export function Tournaments() {
   const tournaments = useTournaments();
   const navigate = useNavigate();
+  const club = useClubName();
   const live = tournaments?.filter((t) => t.status === "active") ?? [];
   const past = tournaments?.filter((t) => t.status === "finished") ?? [];
 
   return (
     <>
       <PageHeader
-        kicker="padELO"
+        kicker={club ?? "Padelo"}
         title="Tournaments"
         actions={
 <IconButton icon="settings" label="Settings" onClick={() => navigate("/settings")} />
