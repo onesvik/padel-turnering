@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useGroups, usePlayers, useTournaments } from "../data/store";
-import { clubName, useSyncState } from "../data/sync";
+import { useClubName } from "../data/sync";
 import { eloStart } from "../domain/elo";
 import { playerStats, winRate } from "../domain/stats";
 import { departmentKey, departments, isLeftOut } from "../domain/types";
@@ -25,8 +25,7 @@ export function Players() {
   const tournaments = loaded ?? [];
   const ratings = useRatings(players, loaded);
   const groups = useGroups() ?? [];
-  const sync = useSyncState();
-  const club = "club" in sync && sync.club ? clubName(sync.club) : undefined;
+  const club = useClubName();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name");
   const [dept, setDept] = useState("");

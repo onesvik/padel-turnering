@@ -119,6 +119,12 @@ export function useConnectedClub() {
   return code?.value ? ((club?.value as string | undefined) ?? "") : undefined;
 }
 
+/** The club's display name ("Capgemini"), or undefined when this device is local only. */
+export function useClubName() {
+  const club = useConnectedClub();
+  return club ? clubName(club) : undefined;
+}
+
 /** True when this device may change everything: it has the admin code, or isn't in a club. */
 export function useIsAdmin() {
   const rows = useLiveQuery(() => db.settings.bulkGet([codeKey, adminKey]), []);
