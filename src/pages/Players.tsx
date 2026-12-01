@@ -1,23 +1,56 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useGroups, usePlayers, useTournaments } from "../data/store";
+import { clubName, useSyncState } from "../data/sync";
+import { eloStart } from "../domain/elo";
 import { playerStats, winRate } from "../domain/stats";
 import { isLeftOut } from "../domain/types";
+import { useRatings } from "../ui/elo";
 import { Empty, Icon, PageHeader, pct, plural, Section, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
+type Sort = "name" | "matches" | "elo" | "rate" | "newest";
+
+const sorts: { value: Sort; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "matches", label: "Matches played" },
+  { value: "elo", label: "Elo" },
+  { value: "rate", label: "Win rate" },
+  { value: "newest", label: "Recently added" },
+];
+
 export function Players() {
   const players = usePlayers();
-  const tournaments = useTournaments() ?? [];
+  const loaded = useTournaments();
+  const tournaments = loaded ?? [];
+  const ratings = useRatings(players, loaded);
   const groups = useGroups() ?? [];
+  const sync = useSyncState();
+  const club = "club" in sync && sync.club ? clubName(sync.club) : undefined;
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("name");
   const q = query.trim().toLowerCase();
-  const shown = (players ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.nickname?.toLowerCase().includes(q));
+
+  const all = (players ?? []).map((p) => {
+    const out = isLeftOut(p);
+    const s = playerStats(p.id, tournaments);
+    return { p, s, out, elo: ratings?.get(p.id)?.rating ?? eloStart, rate: winRate(s) };
+  });
+  const shown = all.filter(({ p }) => !q || p.name.toLowerCase().includes(q) || p.nickname?.toLowerCase().includes(q));
+  const byName = (x: (typeof all)[number], y: (typeof all)[number]) => x.p.name.localeCompare(y.p.name);
+  shown.sort((x, y) => {
+    if (sort === "name") return byName(x, y);
+    if (sort === "newest") return y.p.createdAt - x.p.createdAt;
+    // Players left out of stats have no numbers to sort by: they go last.
+    if (x.out !== y.out) return x.out ? 1 : -1;
+    const v = (r: typeof x) => (sort === "matches" ? r.s.matches : sort === "elo" ? r.elo : r.rate);
+    return v(y) - v(x) || y.s.matches - x.s.matches || byName(x, y);
+  });
 
   return (
     <>
       <PageHeader
-        kicker={players ? `${players.length} saved` : undefined}
+        kicker={club}
         title="Players"
         actions={
           <Link to="/players/new" className="grid size-10 place-items-center rounded-full bg-ball text-ball-ink" aria-label="New player">
@@ -49,6 +82,29 @@ export function Players() {
       {players && players.length > 0 && (
         <div className="mb-4">
           <TextInput placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="mt-2 flex items-center justify-between gap-3 border-b border-line pb-2 text-xs text-mute">
+            <span className="tabular">
+              {q ? `${shown.length} of ${plural(all.length, "player")}` : plural(all.length, "player")}
+            </span>
+            <label className="relative flex items-center gap-1.5 font-semibold text-ink">
+              <Icon name="sort" className="size-4" />
+              <span>{sorts.find((s) => s.value === sort)?.label}</span>
+              <Icon name="chevron" className="size-3.5 rotate-90 text-mute" />
+              {/* The native picker sits invisibly on top, so phones get their own list. */}
+              <select
+                aria-label="Sort players"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              >
+                {sorts.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
       )}
       {players?.length === 0 && (
@@ -58,9 +114,7 @@ export function Players() {
         </Empty>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {shown.map((p, i) => {
-          const s = playerStats(p.id, tournaments);
-          const out = isLeftOut(p);
+        {shown.map(({ p, s, out, elo }, i) => {
           return (
             <Link
               key={p.id}
@@ -78,11 +132,16 @@ export function Players() {
                   <span>
                     <span className="font-semibold text-ink">{s.matches}</span> played
                   </span>
-                  {s.matches > 0 && (
-                    <span>
-                      <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
-                    </span>
-                  )}
+                  {s.matches > 0 &&
+                    (sort === "elo" ? (
+                      <span>
+                        <span className="font-semibold text-accent">{Math.round(elo)}</span> Elo
+                      </span>
+                    ) : (
+                      <span>
+                        <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
+                      </span>
+                    ))}
                 </div>
               )}
             </Link>
