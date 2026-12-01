@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { backupTournament } from "../data/backup";
 import { deleteTournament, mutateTournament, savePlayer, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
 import { useIsAdmin } from "../data/sync";
+import { ResultsEmail } from "../ui/results-email";
 import { useConfirmDelete } from "../ui/sync";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
@@ -616,7 +617,20 @@ function Menu({
   const locked = t.status === "finished" && !admin;
   const confirmDelete = useConfirmDelete();
   const [editingCourts, setEditingCourts] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const [courts, setCourtNames] = useState(t.courts);
+  if (emailing) {
+    return (
+      <ResultsEmail
+        t={t}
+        open={open}
+        onClose={() => {
+          setEmailing(false);
+          onClose();
+        }}
+      />
+    );
+  }
   if (editingCourts) {
     return (
       <Sheet open={open} onClose={() => { setEditingCourts(false); onClose(); }} title="Courts">
@@ -665,6 +679,11 @@ function Menu({
             }}
           >
             Courts
+          </Button>
+        )}
+        {t.status === "finished" && (
+          <Button icon="mail" onClick={() => setEmailing(true)}>
+            Email results
           </Button>
         )}
         {locked ? (
