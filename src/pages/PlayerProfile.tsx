@@ -95,9 +95,9 @@ export function PlayerProfile() {
       ) : (
         <>
           <Card className="mb-2 px-4 py-6 text-center">
-            <div className="text-[10px] font-bold tracking-widest text-mute uppercase">Elo</div>
-            <div className="mt-1 font-display text-7xl leading-none font-extrabold text-accent tabular">
-              {Math.round(elo?.rating ?? eloStart)}
+            <div className="flex items-baseline justify-center gap-2 font-display text-7xl leading-none font-extrabold text-accent uppercase tabular">
+              <span>Elo</span>
+              <span>{Math.round(elo?.rating ?? eloStart)}</span>
             </div>
             <div className="mt-2 text-sm text-mute tabular">
               {rank
