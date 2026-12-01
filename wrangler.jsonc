@@ -11,8 +11,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "padel",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_name": "cap-padel",
+      "database_id": "b243462e-546d-44d1-bedd-5b2c97ccc277"
     }
   ]
 }
