@@ -20,7 +20,7 @@ Americano and Mexicano rank by average points per match, so players who sit out 
 
 ## Elo rating
 
-Every saved player has an Elo rating that moves after each finished match. It's a long-term indicator of level across tournaments. It never decides pairings: Mexicano still pairs by results inside its own tournament. The code is in [`src/domain/elo.ts`](src/domain/elo.ts); it isn't shown in the app yet.
+Every saved player has an Elo rating that moves after each finished match. It's a long-term indicator of level across tournaments. It never decides pairings: Mexicano still pairs by results inside its own tournament. The player profile shows it large, with club rank, peak and the change over the last session. The code is in [`src/domain/elo.ts`](src/domain/elo.ts).
 
 **Design choices**
 
@@ -29,7 +29,8 @@ Every saved player has an Elo rating that moves after each finished match. It's 
 - **The result decides the direction, the margin the size:** the winners always gain and the losers always lose. A bigger margin moves more, and a close win still counts for well over half of a whitewash.
 - **One scale for every format:** the margin is a share of what was counted, so 24-point Americano, first to 4 games, sets and time-based scoring all compare.
 - **Derived, not stored:** ratings are replayed from every finished match, oldest first. Every synced device gets the same numbers, and correcting an old result fixes everything after it.
-- **No retroactive effect from people leaving:** a player who opts out is frozen from that date and counts as 1000 for the others; earlier matches don't change. Guests always count as 1000 and have no rating.
+- **Only rated against rated:** a match counts only when each side has at least one rated player. Unrated players (guests, and players who left the system) count as 1000 in their team's average and never move. Playing a team where nobody is rated changes nobody's Elo.
+- **Leaving is not retroactive:** in the player's settings (the gear on their profile), "Leave out of Elo and stats" takes them out from that day. Their rating freezes, their profile shows no Elo or stats, and they disappear from the leaderboard and from everyone else's partners, opponents and head-to-head. Matches already played keep counting as they did. Unticking brings them back from where their rating stood.
 
 **The algorithm**
 
@@ -43,7 +44,7 @@ margin    = (winner − loser) / (winner + loser)    0..1, points or games
 change    = 40 × (1 + margin) × (result − expected)
 ```
 
-Both players on a team get `+change`, both opponents `−change`, so the club average stays at 1000.
+Rated players on a team get `+change`, rated opponents `−change`; when all four are rated the club average stays at 1000.
 
 - **Sets:** the winner is decided by sets, the margin by total games (6-4 6-3 is 12-7). A win on fewer games than the losers gets no margin.
 - **Level score where the organizer picked a winner:** a win with margin 0.

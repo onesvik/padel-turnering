@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { deletePlayer, savePlayer, usePlayer } from "../data/store";
 import { newId } from "../domain/tournament";
-import type { Player, RacketShape } from "../domain/types";
+import { isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { Avatar, resizePhoto } from "../ui/people";
 
@@ -27,6 +27,7 @@ export function PlayerEdit() {
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [shape, setShape] = useState<Shape>("");
+  const [leftOut, setLeftOutChecked] = useState(false);
   const [photo, setPhoto] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -41,6 +42,7 @@ export function PlayerEdit() {
     setBrand(r && r !== "rental" ? (r.brand ?? "") : "");
     setModel(r && r !== "rental" ? (r.model ?? "") : "");
     setShape(r && r !== "rental" ? (r.shape ?? "") : "");
+    setLeftOutChecked(isLeftOut(existing));
     setPhoto(existing.photo);
   }, [existing]);
 
@@ -50,7 +52,10 @@ export function PlayerEdit() {
     const own = { brand: brand.trim() || undefined, model: model.trim() || undefined, shape: shape || undefined };
     const racket: Player["racket"] =
       racketKind === "rental" ? "rental" : racketKind === "own" && (own.brand || own.model || own.shape) ? own : undefined;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const player: Player = {
+      leftOut: setLeftOut(existing, leftOut, today),
       id: existing?.id ?? newId(),
       createdAt: existing?.createdAt ?? Date.now(),
       name: name.trim(),
@@ -159,6 +164,24 @@ export function PlayerEdit() {
             </>
           )}
         </div>
+      </Section>
+
+      <Section title="Elo and stats">
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={leftOut}
+            onChange={(e) => setLeftOutChecked(e.target.checked)}
+            className="mt-0.5 size-5 accent-accent"
+          />
+          <span>
+            <span className="block text-sm font-semibold">Leave out of Elo and stats</span>
+            <span className="block text-xs text-mute">
+              From today, no rating, no stats, and not shown in anyone else's stats. Matches already played don't
+              change. Untick to come back where the rating stood.
+            </span>
+          </span>
+        </label>
       </Section>
 
       <Button variant="primary" className="w-full py-4 text-base" disabled={!name.trim()} onClick={() => void save()}>
