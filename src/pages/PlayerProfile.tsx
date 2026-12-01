@@ -71,16 +71,7 @@ export function PlayerProfile() {
         <Avatar name={player.name} photo={player.photo} size={104} />
         <div className="min-w-0">
           <h1 className="font-display text-5xl leading-[0.9] font-extrabold break-words uppercase">{player.name}</h1>
-          <div className="mt-1.5 text-sm text-mute">
-            {[player.nickname && `“${player.nickname}”`, player.hand && `${player.hand}-handed`].filter(Boolean).join(" · ") ||
-              `Since ${new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
-          </div>
-          {racketLabel(player.racket) && <div className="mt-1 text-sm text-mute">{racketLabel(player.racket)}</div>}
-          {player.email && (
-            <a href={`mailto:${player.email}`} className="mt-1 block truncate text-sm text-accent">
-              {player.email}
-            </a>
-          )}
+          {player.nickname && <div className="mt-1.5 text-sm text-mute">“{player.nickname}”</div>}
         </div>
       </div>
 
@@ -210,6 +201,34 @@ export function PlayerProfile() {
           )}
         </>
       )}
+
+      <Section title="Player info">
+        <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line text-sm">
+          {[
+            { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
+            { label: "Racket", value: racketLabel(player.racket) },
+            {
+              label: "Email",
+              value: player.email && (
+                <a href={`mailto:${player.email}`} className="text-accent">
+                  {player.email}
+                </a>
+              ),
+            },
+            {
+              label: "Member since",
+              value: new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+            },
+          ]
+            .filter((row) => row.value)
+            .map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-mute">{row.label}</span>
+                <span className="min-w-0 truncate text-right font-semibold">{row.value}</span>
+              </div>
+            ))}
+        </div>
+      </Section>
     </>
   );
 }
