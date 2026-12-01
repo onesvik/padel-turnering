@@ -18,6 +18,7 @@ export function Settings() {
   const [theme, pickTheme] = useState<Theme>(getTheme);
   const [macBackups, setMacBackups] = useState<{ dir: string; entries: BackupEntry[] }>();
   const navigate = useNavigate();
+  const admin = useIsAdmin();
 
   useEffect(() => {
     void listBackups().then(setMacBackups);
@@ -81,9 +82,11 @@ export function Settings() {
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">
           Players, photos and results are stored in this browser.{" "}
-          {macBackups
-            ? "Copies also go to the backup folder on this Mac (below)."
-            : "Download a backup file now and then, or use one to move everything to another device."}
+          {!admin
+            ? "Backups are kept by the club's admins."
+            : macBackups
+              ? "Copies also go to the backup folder on this Mac (below)."
+              : "Download a backup file now and then, or use one to move everything to another device."}
           {persisted === false && (
             <Button
               className="mt-3 w-full"
@@ -96,7 +99,8 @@ export function Settings() {
         </Card>
       </Section>
 
-      {macBackups && (
+      {/* Admin only: a restore reaches the whole club, and a backup holds everyone's personal data. */}
+      {admin && macBackups && (
         <Section title="Backups on this Mac">
           <p className="mb-3 text-sm text-mute">
             Saved automatically when a tournament starts, at every new round, when the playoffs start and when it ends,
@@ -124,32 +128,34 @@ export function Settings() {
         </Section>
       )}
 
-      <Section title="Backup file">
-        <div className="grid gap-2">
-          <Button variant="primary" onClick={() => void download()}>
-            Download backup
-          </Button>
-          <Button onClick={() => file.current?.click()}>Restore from backup</Button>
-          <input
-            ref={file}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (!f) return;
-              try {
-                const n = await importBackup(f);
-                setMessage(`Restored ${n.players} players and ${n.tournaments} tournaments.`);
-              } catch (err) {
-                setMessage(err instanceof Error ? err.message : "Couldn't read that file.");
-              }
-            }}
-          />
-          {message && <p className="text-sm text-mute">{message}</p>}
-        </div>
-      </Section>
+      {admin && (
+        <Section title="Backup file">
+          <div className="grid gap-2">
+            <Button variant="primary" onClick={() => void download()}>
+              Download backup
+            </Button>
+            <Button onClick={() => file.current?.click()}>Restore from backup</Button>
+            <input
+              ref={file}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                try {
+                  const n = await importBackup(f);
+                  setMessage(`Restored ${n.players} players and ${n.tournaments} tournaments.`);
+                } catch (err) {
+                  setMessage(err instanceof Error ? err.message : "Couldn't read that file.");
+                }
+              }}
+            />
+            {message && <p className="text-sm text-mute">{message}</p>}
+          </div>
+        </Section>
+      )}
     </>
   );
 }
@@ -316,12 +322,13 @@ function ClubSync() {
           </p>
           <p className="mt-2 text-mute">
             {admin
-              ? "Admin on this device: can also reopen, edit and delete finished tournaments, delete players, and change the department list."
-              : "Member: finished tournaments are locked, and deleting players and changing the department list is up to an admin."}
+              ? "Admin on this device: can also reopen, edit and delete finished tournaments, delete players, change the department list, and download or restore backups."
+              : "Member: finished tournaments are locked, and deleting players, the department list and backups are up to an admin."}
           </p>
           {!admin && <AdminCodeForm />}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button onClick={() => void syncNow()}>Sync now</Button>
+          <div className="mt-3 grid gap-2">
+            {/* Syncing runs by itself every few seconds; a button only helps when it isn't working. */}
+            {(sync.status === "offline" || sync.status === "error") && <Button onClick={() => void syncNow()}>Try again</Button>}
             <Button
               variant="danger"
               onClick={() => {
