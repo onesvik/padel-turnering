@@ -208,7 +208,8 @@ export function Sheet({
 export function PageHeader({ title, back, actions, kicker }: { title: ReactNode; back?: boolean; actions?: ReactNode; kicker?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-0 z-20 -mx-4 mb-4 bg-page/80 px-4 pt-safe backdrop-blur-md">
+    // The bar behind it spans the window, like the tab bar, so on wide screens it doesn't cut a box out of the background.
+    <header className="sticky top-0 z-20 -mx-4 mb-4 px-4 pt-safe before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:border-b before:border-line before:bg-page/80 before:backdrop-blur-md">
       <div className="flex min-h-16 items-center gap-2">
         {back && <IconButton icon="back" label="Back" className="-ml-2" onClick={() => navigate(-1)} />}
         <div className="min-w-0 flex-1">

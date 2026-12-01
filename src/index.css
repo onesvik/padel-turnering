@@ -79,6 +79,8 @@
     --glow-b: rgb(29 90 163 / 0.45);
   }
   html {
+    /* The header bar is 100vw wide, which includes the scrollbar; clip (unlike hidden) keeps it sticky. */
+    overflow-x: clip;
     background: var(--color-page);
     color-scheme: light dark;
     -webkit-tap-highlight-color: transparent;
