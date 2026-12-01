@@ -90,7 +90,7 @@ export function Players() {
         <div className="mb-4">
           <TextInput placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
           <div className="mt-2 flex items-center justify-between gap-3 border-b border-line pb-2 text-xs text-mute">
-            <span className="tabular">
+            <span className="font-bold text-accent tabular">
               {filtered ? `${shown.length} of ${plural(all.length, "player")}` : plural(all.length, "player")}
             </span>
             <div className="flex min-w-0 items-center gap-4">
