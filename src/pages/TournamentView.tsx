@@ -2,6 +2,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { backupTournament } from "../data/backup";
 import { deleteTournament, mutateTournament, savePlayer, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
+import { useIsAdmin } from "../data/sync";
+import { useConfirmDelete } from "../ui/sync";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import {
@@ -55,9 +57,12 @@ export function TournamentView() {
   const [tab, setTab] = useState<Tab>("matches");
   const [menu, setMenu] = useState(false);
   const undoCount = useUndoCount(id);
+  const admin = useIsAdmin();
 
   if (t === undefined) return null;
   if (!t) return <PageHeader back title="Not found" />;
+  // Finished results feed Elo, so only an admin may change them (the Worker enforces it too).
+  const locked = t.status === "finished" && !admin;
 
   // Every change can be undone, except the round clock and live score taps.
   const update: Update = (fn, undoable = true) => void mutateTournament(t.id, fn, undoable);
@@ -75,7 +80,7 @@ export function TournamentView() {
               label="Open TV view"
               onClick={() => window.open(`/t/${t.id}/tv`, `tv-${t.id}`, "popup,width=1280,height=720")}
             />
-            {!!undoCount && <IconButton icon="undo" label="Undo last change" onClick={() => void undo(t.id)} />}
+            {!!undoCount && !locked && <IconButton icon="undo" label="Undo last change" onClick={() => void undo(t.id)} />}
             <IconButton icon="more" label="Menu" onClick={() => setMenu(true)} />
           </>
         }
@@ -607,6 +612,9 @@ function Menu({
   update: Update;
 }) {
   const navigate = useNavigate();
+  const admin = useIsAdmin();
+  const locked = t.status === "finished" && !admin;
+  const confirmDelete = useConfirmDelete();
   const [editingCourts, setEditingCourts] = useState(false);
   const [courts, setCourtNames] = useState(t.courts);
   if (editingCourts) {
@@ -659,10 +667,15 @@ function Menu({
             Courts
           </Button>
         )}
-        {t.status === "active" ? (
+        {locked ? (
+          <p className="text-sm text-mute">
+            Finished tournaments are locked, since their results count for Elo. Only an admin can reopen or delete it.
+          </p>
+        ) : t.status === "active" ? (
           <Button
             icon="flag"
             onClick={() => {
+              if (!admin && !confirm("Finish the tournament? After that it is locked, and only an admin can reopen it.")) return;
               update(finish);
               onClose();
             }}
@@ -680,18 +693,20 @@ function Menu({
             Reopen to keep playing
           </Button>
         )}
-        <Button
-          variant="danger"
-          icon="trash"
-          onClick={() => {
-            if (!confirm(`Delete "${t.name}"? Its results disappear from everyone's stats. A copy is kept in the backups on this Mac.`)) return;
-            void backupTournament(t, "before delete")
-              .then(() => deleteTournament(t.id))
-              .then(() => navigate("/", { replace: true }));
-          }}
-        >
-          Delete tournament
-        </Button>
+        {!locked && (
+          <Button
+            variant="danger"
+            icon="trash"
+            onClick={() => {
+              if (!confirmDelete(`"${t.name}"`, "Its results leave everyone's Elo and stats.")) return;
+              void backupTournament(t, "before delete")
+                .then(() => deleteTournament(t.id))
+                .then(() => navigate("/", { replace: true }));
+            }}
+          >
+            Delete tournament
+          </Button>
+        )}
       </div>
     </Sheet>
   );

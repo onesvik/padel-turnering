@@ -100,7 +100,8 @@ One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in 
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
 4. **Club codes:** in the Worker, Settings → Variables and Secrets → add one **Secret** per club, named `CLUB_CODE_<CLUB>` (for example `CLUB_CODE_CAP`, `CLUB_CODE_GUTTA`). The code decides the club, and each club only sees its own data. Adding a club is adding a secret. Never put codes in git.
-5. In the app: the first screen asks for the club code (or "Local only", which syncs nothing). Later it is under Settings → Club sync.
+5. **Admin codes:** one more Secret per club, `CLUB_ADMIN_<CLUB>` (for example `CLUB_ADMIN_CAPGEMINI`). Admins can do everything; members, on the club code, can't reopen, edit or delete a finished tournament, delete players, or change the department list. The Worker enforces this and sends refused changes back, so the device puts them back too. Without an admin secret nobody can do those things.
+6. In the app: the first screen asks for the club code (or "Local only", which syncs nothing; on its own device that is admin). Later it is under Settings → Club sync, where a member can also enter the admin code.
 
 A device belongs to one club at a time. Entering another club's code swaps this device's data for that club's (after a confirm); the old club keeps its copy on the server.
 
@@ -125,3 +126,10 @@ pnpm build      # production build + service worker
 - `worker/`: the Cloudflare Worker (`/api/sync`, then static files)
 
 Data lives in the browser, and with a club code also in D1. Settings → Download backup still works.
+
+Deleting never loses anything for good. Each device keeps the last 100 deleted records (its own deletes and those synced from other devices) under Settings → Recently deleted, where Restore puts them back everywhere. D1 also keeps a deleted record's last data, so it can be recovered even when no device still has it:
+
+```sql
+SELECT kind, id, json_extract(data, '$.name') AS name, seq FROM club_records WHERE club = 'capgemini' AND deleted = 1 ORDER BY seq DESC;
+UPDATE club_records SET deleted = 0, seq = (SELECT MAX(seq) + 1 FROM club_records) WHERE club = 'capgemini' AND kind = 'tournaments' AND id = '<id>';
+```

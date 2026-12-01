@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useSyncExternalStore } from "react";
 import type { Id } from "../domain/types";
-import { db, type SyncKind } from "./db";
+import { db, moveToTrash, type SyncKind } from "./db";
 
 /**
  * Club sync (see worker/index.ts). Saves land in browser storage first and are queued in
@@ -12,6 +12,8 @@ const codeKey = "club-code";
 const cursorKey = "sync-cursor";
 /** The club this device's data belongs to. Kept after disconnecting, so a switch can be caught. */
 const clubKey = "sync-club";
+/** Whether the saved code is the club's admin code. The server says so on every sync. */
+const adminKey = "club-admin";
 const pollMs = 4000;
 const pushDelayMs = 1200;
 const batchSize = 100;
@@ -26,6 +28,29 @@ const listeners = new Set<() => void>();
 const setState = (next: SyncState) => {
   state = next;
   listeners.forEach((l) => l());
+};
+
+/** One-line messages about changes the server refused, shown briefly (see SyncNotice). */
+let notice: { text: string; at: number } | undefined;
+const noticeListeners = new Set<() => void>();
+const notify = (text: string) => {
+  notice = { text, at: Date.now() };
+  noticeListeners.forEach((l) => l());
+};
+export const useSyncNotice = () =>
+  useSyncExternalStore(
+    (l) => {
+      noticeListeners.add(l);
+      return () => noticeListeners.delete(l);
+    },
+    () => notice,
+  );
+
+type Refusal = "finished" | "delete-player" | "club";
+const refusalText: Record<Refusal, string> = {
+  finished: "Only an admin can change a finished tournament, so it was put back.",
+  "delete-player": "Only an admin can delete players, so the player was put back.",
+  club: "Only an admin can change the department list, so it was put back.",
 };
 
 export const useSyncState = () =>
@@ -87,6 +112,21 @@ export function useClubGate(): "loading" | "ask" | "in" {
   if (!rows) return "loading";
   return rows.some((r) => r?.value) ? "in" : "ask";
 }
+/** The club this device shares its data with, or undefined when it's local only. */
+export function useConnectedClub() {
+  const rows = useLiveQuery(() => db.settings.bulkGet([codeKey, clubKey]), []);
+  const [code, club] = rows ?? [];
+  return code?.value ? ((club?.value as string | undefined) ?? "") : undefined;
+}
+
+/** True when this device may change everything: it has the admin code, or isn't in a club. */
+export function useIsAdmin() {
+  const rows = useLiveQuery(() => db.settings.bulkGet([codeKey, adminKey]), []);
+  if (!rows) return undefined;
+  const [code, admin] = rows;
+  return !code?.value || admin?.value === true;
+}
+
 export const getClub = async () => (await db.settings.get(clubKey))?.value as string | undefined;
 
 async function request(code: string, since: number, changes: Change[]) {
@@ -99,7 +139,14 @@ async function request(code: string, since: number, changes: Change[]) {
   if (!res.ok || !res.headers.get("content-type")?.includes("json")) {
     throw new Error(res.status === 404 ? "No sync server here" : `Sync failed (${res.status})`);
   }
-  return (await res.json()) as { club: string; cursor: number; more: boolean; changes: Change[] };
+  return (await res.json()) as {
+    club: string;
+    admin: boolean;
+    cursor: number;
+    more: boolean;
+    changes: Change[];
+    refused?: { kind: SyncKind; id: Id; reason: Refusal }[];
+  };
 }
 
 /** Sends what's queued, then fetches what's new. Safe to call often. */
@@ -136,6 +183,9 @@ export async function syncNow() {
           }
         });
         await apply(reply.changes);
+        if ((await db.settings.get(adminKey))?.value !== reply.admin) await db.settings.put({ key: adminKey, value: reply.admin });
+        const refusal = reply.refused?.[0];
+        if (refusal) notify(refusalText[refusal.reason]);
         cursor = reply.cursor;
         await db.settings.put({ key: cursorKey, value: cursor });
         more = reply.more;
@@ -156,15 +206,17 @@ export async function syncNow() {
 /** Applies changes from the server, except for records with unsent local edits. */
 async function apply(changes: Change[]) {
   if (changes.length === 0) return;
-  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates, db.club, db.outbox, db.history], async () => {
+  await db.transaction("rw", [...Object.values(tables), db.outbox, db.history, db.trash], async () => {
     for (const c of changes) {
       if (!kinds.includes(c.kind) || (await db.outbox.get(`${c.kind}:${c.id}`))) continue;
       const table = tables[c.kind] as typeof db.players;
       if (c.data === null) {
+        await moveToTrash(c.kind, await table.get(c.id));
         await table.delete(c.id);
         if (c.kind === "tournaments") await db.history.where("tournamentId").equals(c.id).delete();
       } else {
         await table.put(JSON.parse(c.data));
+        await db.trash.delete(`${c.kind}:${c.id}`);
       }
     }
   });
@@ -194,9 +246,9 @@ if (typeof window !== "undefined") {
 export async function checkCode(code: string) {
   const trimmed = code.trim();
   if (!trimmed) throw new Error("Enter the club code");
-  const { club } = await request(trimmed, Number.MAX_SAFE_INTEGER, []);
+  const { club, admin } = await request(trimmed, Number.MAX_SAFE_INTEGER, []);
   const current = await getClub();
-  return { club, other: current && current !== club ? current : undefined };
+  return { club, admin, other: current && current !== club ? current : undefined };
 }
 
 /** Tries to send what's queued; true if nothing is left. */
@@ -213,20 +265,21 @@ async function flush() {
  */
 export async function connect(code: string) {
   const trimmed = code.trim();
-  const { club, other } = await checkCode(trimmed);
+  const { club, admin, other } = await checkCode(trimmed);
   if (other) {
     if (!(await flush())) {
       throw new Error(`Some changes haven't reached ${clubName(other)} yet. Go online and sync before switching.`);
     }
     clearInterval(pollTimer);
     clearTimeout(pushTimer);
-    const local = [db.players, db.tournaments, db.groups, db.templates, db.club, db.history, db.outbox];
+    const local = [...Object.values(tables), db.history, db.outbox, db.trash];
     await db.transaction("rw", local, () => Promise.all(local.map((t) => t.clear())));
   }
   await db.settings.bulkPut([
     { key: codeKey, value: trimmed },
     { key: cursorKey, value: 0 },
     { key: clubKey, value: club },
+    { key: adminKey, value: admin },
   ]);
   if (!other) {
     for (const kind of kinds) await enqueueMany(kind, await (tables[kind] as typeof db.players).toCollection().primaryKeys());
@@ -240,9 +293,22 @@ export async function disconnect() {
   await flush().catch(() => false);
   clearInterval(pollTimer);
   clearTimeout(pushTimer);
-  await db.settings.bulkDelete([codeKey, cursorKey]);
+  await db.settings.bulkDelete([codeKey, cursorKey, adminKey]);
   await db.outbox.clear();
   setState({ status: "off" });
+}
+
+/** Swaps in the club's other code (admin for member or back) without uploading everything again. */
+export async function changeCode(code: string) {
+  const trimmed = code.trim();
+  const { club, admin } = await checkCode(trimmed);
+  if (club !== (await getClub())) throw new Error(`That code is for ${clubName(club)}, not this club`);
+  await db.settings.bulkPut([
+    { key: codeKey, value: trimmed },
+    { key: adminKey, value: admin },
+  ]);
+  void syncNow();
+  return admin;
 }
 
 /** "cap" -> "Cap". */

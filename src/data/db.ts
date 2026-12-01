@@ -28,6 +28,16 @@ export type ClubSetting = { id: "departments"; departments: string[] };
 
 export type SyncKind = "players" | "tournaments" | "groups" | "templates" | "club";
 
+/** A deleted record, here or on another device in the club, kept so it can be put back. */
+export interface Trashed {
+  key: string;
+  kind: SyncKind;
+  id: Id;
+  name: string;
+  deletedAt: number;
+  data: unknown;
+}
+
 /** Browser storage for now. Everything goes through ./store, so a cloud backend can replace this later. */
 export const db = new Dexie("padel") as Dexie & {
   players: EntityTable<Player, "id">;
@@ -38,6 +48,7 @@ export const db = new Dexie("padel") as Dexie & {
   history: EntityTable<Snapshot, "id">;
   outbox: EntityTable<Outbox, "key">;
   club: EntityTable<ClubSetting, "id">;
+  trash: EntityTable<Trashed, "key">;
 };
 
 db.version(1).stores({
@@ -62,3 +73,17 @@ db.version(4).stores({
 db.version(5).stores({
   club: "id",
 });
+
+db.version(6).stores({
+  trash: "key, deletedAt",
+});
+
+const keepTrashed = 100;
+
+/** Call inside a transaction that includes db.trash. Keeps the newest {@link keepTrashed}. */
+export async function moveToTrash(kind: SyncKind, row: { id: Id; name?: string } | undefined) {
+  if (!row) return;
+  await db.trash.put({ key: `${kind}:${row.id}`, kind, id: row.id, name: row.name ?? row.id, deletedAt: Date.now(), data: row });
+  const old = await db.trash.orderBy("deletedAt").reverse().offset(keepTrashed).primaryKeys();
+  if (old.length) await db.trash.bulkDelete(old);
+}
