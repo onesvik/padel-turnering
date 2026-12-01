@@ -23,6 +23,8 @@ export function App() {
   const { pathname } = useLocation();
   const gate = useClubGate();
   const showTabs = tabs.some((t) => t.to === pathname);
+  if (gate === "loading") return null;
+  if (gate === "ask") return <ClubGate />;
   if (pathname.endsWith("/tv")) {
     return (
       <Routes>
@@ -30,8 +32,6 @@ export function App() {
       </Routes>
     );
   }
-  if (gate === "loading") return null;
-  if (gate === "ask") return <ClubGate />;
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
       <SyncBadge />

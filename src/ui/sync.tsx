@@ -68,16 +68,23 @@ export function ClubGate() {
   return (
     <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
       <div className="w-full animate-rise">
-        <div className="text-xs font-semibold tracking-widest text-accent uppercase">Welcome to</div>
-        <h1 className="font-display text-7xl leading-none font-extrabold uppercase">padELO</h1>
+        <h1 className="font-display leading-none font-extrabold uppercase">
+          <span className="block text-2xl tracking-wide text-mute">Welcome to</span>
+          <span className="block text-7xl">
+            <span className="text-court">Pad</span>
+            <span className="text-ball">elo</span>
+          </span>
+        </h1>
         <p className="mt-4 mb-6 text-mute">
           Enter your club's code to see its players, tournaments and Elo. Ask whoever runs the club if you don't have it.
         </p>
         <ClubCodeForm join={join} />
         <button type="button" className="mt-8 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={() => void skipClub()}>
-          Use on this device only
+          Local only
         </button>
-        <p className="mt-1 text-xs text-mute">Nothing is shared. You can join a club later in Settings.</p>
+        <p className="mt-1 text-xs text-mute">
+          Doesn't sync data with anyone: for personal use on this device. You can join a club later in Settings.
+        </p>
       </div>
     </div>
   );
