@@ -48,6 +48,8 @@
     --mesh: rgb(17 19 21 / 0.04);
     --glow-a: rgb(29 90 163 / 0.08);
     --glow-b: rgb(29 90 163 / 0.1);
+    /* The logo court is a daytime court in light mode: no floodlights. */
+    --floodlights: 0;
     color-scheme: light;
   }
 }
@@ -63,6 +65,7 @@
   --mesh: rgb(17 19 21 / 0.04);
   --glow-a: rgb(29 90 163 / 0.08);
   --glow-b: rgb(29 90 163 / 0.1);
+  --floodlights: 0;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
