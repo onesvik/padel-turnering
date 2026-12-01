@@ -29,7 +29,7 @@ export function Tournaments() {
   return (
     <>
       <PageHeader
-        kicker="Padel Night"
+        kicker="padELO"
         title="Tournaments"
         actions={
 <IconButton icon="settings" label="Settings" onClick={() => navigate("/settings")} />

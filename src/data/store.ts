@@ -3,6 +3,7 @@ import type { PlayerGroup, Template } from "../domain/presets";
 import type { Id, Player, Tournament } from "../domain/types";
 import { backupLibrarySoon, backupMilestone } from "./backup";
 import { db } from "./db";
+import { enqueue, enqueueMany } from "./sync";
 
 export const usePlayers = () =>
   useLiveQuery(() => db.players.toArray().then((ps) => ps.sort((a, b) => a.name.localeCompare(b.name))), []);
@@ -28,13 +29,23 @@ const withLibraryBackup = <A extends unknown[], R>(fn: (...args: A) => Promise<R
   return r;
 };
 
-export const savePlayer = withLibraryBackup((p: Player) => db.players.put(p));
-export const deletePlayer = withLibraryBackup((id: Id) => db.players.delete(id));
-export const saveTournament = (t: Tournament) => db.tournaments.put(t);
+export const savePlayer = withLibraryBackup(async (p: Player) => {
+  await db.players.put(p);
+  await enqueue("players", p.id);
+});
+export const deletePlayer = withLibraryBackup(async (id: Id) => {
+  await db.players.delete(id);
+  await enqueue("players", id);
+});
+export async function saveTournament(t: Tournament) {
+  await db.tournaments.put(t);
+  await enqueue("tournaments", t.id);
+}
 
 export async function deleteTournament(id: Id) {
   await db.history.where("tournamentId").equals(id).delete();
   await db.tournaments.delete(id);
+  await enqueue("tournaments", id);
 }
 
 const keepVersions = 100;
@@ -59,7 +70,10 @@ export async function mutateTournament(id: Id, fn: (t: Tournament) => Tournament
     }
     await db.tournaments.put(next);
   });
-  if (undoable && previous && next && next !== previous) backupMilestone(previous, next);
+  if (!previous || !next || next === previous) return;
+  // The clock and live score taps aren't undoable, but the other devices still need them.
+  await enqueue("tournaments", id);
+  if (undoable) backupMilestone(previous, next);
 }
 
 /** Puts back the version before the last change. */
@@ -70,6 +84,7 @@ export async function undo(tournamentId: Id) {
     await db.tournaments.put(last.tournament);
     await db.history.delete(last.id);
   });
+  await enqueue("tournaments", tournamentId);
 }
 
 export const useUndoCount = (tournamentId: Id | undefined) =>
@@ -79,10 +94,22 @@ const byName = <T extends { name: string }>(xs: T[]) => xs.sort((a, b) => a.name
 export const useGroups = () => useLiveQuery(() => db.groups.toArray().then(byName), []);
 export const useGroup = (id: Id | undefined) => useLiveQuery(() => (id ? db.groups.get(id) : undefined), [id]);
 export const useTemplates = () => useLiveQuery(() => db.templates.toArray().then(byName), []);
-export const saveGroup = withLibraryBackup((g: PlayerGroup) => db.groups.put(g));
-export const deleteGroup = withLibraryBackup((id: Id) => db.groups.delete(id));
-export const saveTemplate = withLibraryBackup((t: Template) => db.templates.put(t));
-export const deleteTemplate = withLibraryBackup((id: Id) => db.templates.delete(id));
+export const saveGroup = withLibraryBackup(async (g: PlayerGroup) => {
+  await db.groups.put(g);
+  await enqueue("groups", g.id);
+});
+export const deleteGroup = withLibraryBackup(async (id: Id) => {
+  await db.groups.delete(id);
+  await enqueue("groups", id);
+});
+export const saveTemplate = withLibraryBackup(async (t: Template) => {
+  await db.templates.put(t);
+  await enqueue("templates", t.id);
+});
+export const deleteTemplate = withLibraryBackup(async (id: Id) => {
+  await db.templates.delete(id);
+  await enqueue("templates", id);
+});
 
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   return (await db.settings.get(key))?.value as T | undefined;
@@ -116,7 +143,7 @@ export async function exportBackup(): Promise<Blob> {
 export async function importBackup(file: File): Promise<{ players: number; tournaments: number }> {
   const data = JSON.parse(await file.text()) as Partial<Backup>;
   if (data.app !== "padel" || !Array.isArray(data.players) || !Array.isArray(data.tournaments)) {
-    throw new Error("This isn't a Padel Night backup file");
+    throw new Error("This isn't a padELO backup file");
   }
   await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates], async () => {
     await db.players.bulkPut(data.players ?? []);
@@ -124,5 +151,11 @@ export async function importBackup(file: File): Promise<{ players: number; tourn
     await db.groups.bulkPut(data.groups ?? []);
     await db.templates.bulkPut(data.templates ?? []);
   });
+  await Promise.all([
+    enqueueMany("players", data.players.map((x) => x.id)),
+    enqueueMany("tournaments", data.tournaments.map((x) => x.id)),
+    enqueueMany("groups", (data.groups ?? []).map((x) => x.id)),
+    enqueueMany("templates", (data.templates ?? []).map((x) => x.id)),
+  ]);
   return { players: data.players.length, tournaments: data.tournaments.length };
 }

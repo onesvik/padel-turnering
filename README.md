@@ -1,4 +1,4 @@
-# Padel Night
+# padELO
 
 A phone-first web app for running padel tournaments. Install it from the browser ("Add to Home Screen") and it works offline courtside.
 
@@ -23,8 +23,8 @@ Americano and Mexicano rank by average points per match, so players who sit out 
 Needs Node 22.12 or newer and pnpm (`corepack enable` sets up the right pnpm version).
 
 ```sh
-git clone https://github.com/onesvik/padel-turnering.git
-cd padel-turnering
+git clone https://github.com/onesvik/padelo.git
+cd padelo
 pnpm install
 pnpm start
 ```
@@ -40,11 +40,23 @@ pnpm install
 pnpm start      # builds and opens http://localhost:4173
 ```
 
-In Chrome or Edge, use "Install Padel Night" in the address bar to get it as a Mac app. It keeps working offline. Data stays in that browser on this Mac, so keep using the same browser and address.
+In Chrome or Edge, use "Install padELO" in the address bar to get it as a Mac app. It keeps working offline. Data stays in that browser on this Mac, so keep using the same browser and address.
 
 **Backups:** while `pnpm start` runs, the app writes a copy of each tournament to `backups/` when it starts, at every new round, when the playoffs start, when it ends and before it's deleted, plus players, groups and templates whenever they change (latest 50 per tournament, 20 for players). Settings → Backups on this Mac lists them with Restore. To keep them elsewhere, e.g. iCloud Drive: `PADEL_BACKUP_DIR=~/Library/Mobile\ Documents/com~apple~CloudDocs/Padel pnpm start`.
 
 **On a TV:** connect the TV by HDMI or AirPlay as an extended display. In a tournament, press the TV button at the top, drag the new window to the TV and press Fullscreen (or double-click). Scores you enter in the main window show up on the TV straight away.
+
+## Host it on Cloudflare (club sync)
+
+One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in a D1 database. Every device with the club code shares players, tournaments, groups and templates. The last save wins, so let one device keep score and the rest watch. Without a code the app stays local only.
+
+1. **D1:** Storage & Databases → D1 → Create, name `padel`, location Western Europe. Copy the database ID into `database_id` in `wrangler.jsonc`.
+2. **Table:** open the database's Console, paste `schema.sql` and run it.
+3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
+4. **Club code:** in the Worker, Settings → Variables and Secrets → add a **Secret** `CLUB_CODE`. Never put it in git.
+5. In the app: Settings → Club sync → enter the code.
+
+The D1 binding lives in `wrangler.jsonc`, not the dashboard; a deploy overwrites bindings added by hand. D1 Time Travel can restore the database to any point in the last 30 days (7 on the free plan).
 
 ## Develop
 
@@ -60,6 +72,8 @@ pnpm build      # production build + service worker
 
 - `src/domain/`: pure tournament logic, no UI or storage: scheduling, scoring, standings, stats
 - `src/data/`: storage. IndexedDB (Dexie) for now; `store.ts` is the only module the UI uses, so a cloud backend can replace it
+- `src/data/sync.ts`: club sync. Saves are queued in an outbox and sent a moment later; changes from other devices are polled every few seconds
 - `src/pages/`, `src/ui/`: React screens and shared components
+- `worker/`: the Cloudflare Worker (`/api/sync`, then static files)
 
-Data lives in the browser for now. Use Settings → Download backup to keep a copy.
+Data lives in the browser, and with a club code also in D1. Settings → Download backup still works.

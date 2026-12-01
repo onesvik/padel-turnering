@@ -10,6 +10,7 @@ import { TournamentView } from "./pages/TournamentView";
 import { TvView } from "./pages/TvView";
 import { Tournaments } from "./pages/Tournaments";
 import { Icon, type IconName } from "./ui/kit";
+import { SyncBadge } from "./ui/sync";
 
 const tabs: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Play", icon: "ball" },
@@ -29,6 +30,7 @@ export function App() {
   }
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
+      <SyncBadge />
       <main className={showTabs ? "pb-28" : "pb-10"}>
         <Routes>
           <Route path="/" element={<Tournaments />} />
