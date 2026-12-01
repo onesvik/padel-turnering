@@ -65,9 +65,9 @@ export function PlayerProfile() {
 
   return (
     <>
-      <PageHeader back title="" actions={<IconButton icon="settings" label="Player settings"onClick={() => navigate(`/players/${player.id}/edit`)} />} />
+      <PageHeader back title="" actions={<IconButton icon="settings" label="Player settings" onClick={() => navigate(`/players/${player.id}/edit`)} />} />
 
-      <div className="-mt-4 mb-7 flex items-center gap-5 animate-rise">
+      <div className="-mt-2 mb-7 flex items-center gap-5 animate-rise">
         <Avatar name={player.name} photo={player.photo} size={104} />
         <div className="min-w-0">
           <h1 className="font-display text-5xl leading-[0.9] font-extrabold break-words uppercase">{player.name}</h1>
@@ -82,8 +82,9 @@ export function PlayerProfile() {
       ) : (
         <>
           <div className="mb-4 py-4 text-center">
-            <div className="flex items-baseline justify-center gap-2">
-              <span className="text-xs font-semibold tracking-wider text-mute uppercase">Elo</span>
+            {/* Outer columns of equal width keep the number centred, with the label just left of it. */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2">
+              <span className="justify-self-end text-xs font-semibold tracking-wider text-mute uppercase">Elo</span>
               <span className="font-display text-7xl leading-none font-extrabold text-accent tabular">
                 {Math.round(elo?.rating ?? eloStart)}
               </span>
