@@ -8,7 +8,7 @@ import { departmentKey, departments, isLeftOut, type Player, type RacketShape, s
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { Avatar, resizePhoto } from "../ui/people";
 
-type Hand = "right" | "left" | "";
+type LeftRight = "right" | "left" | "";
 type RacketKind = "" | "own" | "rental";
 type Shape = RacketShape | "";
 
@@ -26,7 +26,8 @@ export function PlayerEdit() {
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
-  const [hand, setHand] = useState<Hand>("");
+  const [hand, setHand] = useState<LeftRight>("");
+  const [side, setSide] = useState<LeftRight>("");
   const [department, setDepartment] = useState("");
   const known = departments(usePlayers() ?? []);
   const clubList = useDepartmentList() ?? [];
@@ -46,6 +47,7 @@ export function PlayerEdit() {
     setNickname(existing.nickname ?? "");
     setEmail(existing.email ?? "");
     setHand(existing.hand ?? "");
+    setSide(existing.side ?? "");
     setDepartment(existing.department ?? "");
     const r = existing.racket;
     setRacketKind(r === "rental" ? "rental" : r ? "own" : "");
@@ -72,6 +74,7 @@ export function PlayerEdit() {
       nickname: nickname.trim() || undefined,
       email: email.trim() || undefined,
       hand: hand || undefined,
+      side: side || undefined,
       department: listed(department).trim() || undefined,
       racket,
       photo,
@@ -171,13 +174,25 @@ export function PlayerEdit() {
           )}
           <div>
             <FieldLabel>Plays</FieldLabel>
-            <Segmented<Hand>
+            <Segmented<LeftRight>
               value={hand}
               onChange={setHand}
               options={[
+                { value: "left", label: "Left-handed" },
                 { value: "", label: "—" },
                 { value: "right", label: "Right-handed" },
-                { value: "left", label: "Left-handed" },
+              ]}
+            />
+          </div>
+          <div>
+            <FieldLabel>Side</FieldLabel>
+            <Segmented<LeftRight>
+              value={side}
+              onChange={setSide}
+              options={[
+                { value: "left", label: "Left side" },
+                { value: "", label: "—" },
+                { value: "right", label: "Right side" },
               ]}
             />
           </div>
@@ -190,29 +205,33 @@ export function PlayerEdit() {
             value={racketKind}
             onChange={setRacketKind}
             options={[
+              { value: "rental", label: "Rental" },
               { value: "", label: "—" },
               { value: "own", label: "Own racket" },
-              { value: "rental", label: "Rental" },
             ]}
           />
           {racketKind === "own" && (
-            <>
-              <TextInput label="Brand" value={brand} placeholder="Optional" onChange={(e) => setBrand(e.target.value)} />
-              <TextInput label="Model" value={model} placeholder="Optional" onChange={(e) => setModel(e.target.value)} />
-              <div>
-                <FieldLabel>Shape</FieldLabel>
-                <Segmented<Shape>
-                  value={shape}
-                  onChange={setShape}
-                  options={[
-                    { value: "", label: "—" },
-                    { value: "round", label: "Round" },
-                    { value: "teardrop", label: "Teardrop" },
-                    { value: "diamond", label: "Diamond" },
-                  ]}
-                />
+            // Hangs off the "Own racket" segment (the right third), so it reads as part of that choice.
+            <div className="relative mt-4 animate-rise rounded-2xl border border-line bg-surface p-4">
+              <span className="absolute -top-[7px] right-[16.67%] size-3 translate-x-1/2 rotate-45 border-t border-l border-line bg-surface" />
+              <div className="space-y-3">
+                <TextInput label="Brand" value={brand} placeholder="Optional" onChange={(e) => setBrand(e.target.value)} />
+                <TextInput label="Model" value={model} placeholder="Optional" onChange={(e) => setModel(e.target.value)} />
+                <div>
+                  <FieldLabel>Shape</FieldLabel>
+                  <Segmented<Shape>
+                    value={shape}
+                    onChange={setShape}
+                    options={[
+                      { value: "", label: "—" },
+                      { value: "round", label: "Round" },
+                      { value: "teardrop", label: "Teardrop" },
+                      { value: "diamond", label: "Diamond" },
+                    ]}
+                  />
+                </div>
               </div>
-            </>
+            </div>
           )}
         </div>
       </Section>

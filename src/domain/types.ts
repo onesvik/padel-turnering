@@ -8,6 +8,8 @@ export interface Player {
   /** Resized JPEG as a data URL. */
   photo?: string;
   hand?: "left" | "right";
+  /** The side of the court they like to play, facing the net. */
+  side?: "left" | "right";
   /** Free text, e.g. their department at work. Grouped ignoring case and spaces at the ends. */
   department?: string;
   /** The racket they play with, or "rental" when they borrow one at the court. */
