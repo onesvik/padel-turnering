@@ -8,7 +8,25 @@ export interface Player {
   /** Resized JPEG as a data URL. */
   photo?: string;
   hand?: "left" | "right";
+  /** The racket they play with, or "rental" when they borrow one at the court. */
+  racket?: Racket | "rental";
   createdAt: number;
+}
+
+export type RacketShape = "round" | "teardrop" | "diamond";
+
+export interface Racket {
+  brand?: string;
+  model?: string;
+  shape?: RacketShape;
+}
+
+/** "Bullpadel Vertex 04 · diamond", "Rental racket", or undefined. */
+export function racketLabel(racket: Player["racket"]): string | undefined {
+  if (racket === "rental") return "Rental racket";
+  if (!racket) return undefined;
+  const name = [racket.brand, racket.model].filter(Boolean).join(" ");
+  return [name, racket.shape].filter(Boolean).join(" · ") || undefined;
 }
 
 /**

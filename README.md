@@ -5,7 +5,7 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Formats:** pick Americano, Mexicano or Groups + playoffs, then fixed partners or a new partner each round (Team Americano, Team Mexicano; groups always use fixed partners). Groups + playoffs: any number of groups, playoffs none, A only or A + B, optional 3rd place match. The setup shows an estimate of rounds and playing time
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
-- **Players:** saved profiles with photo, nickname and playing hand
+- **Players:** saved profiles with photo, nickname, playing hand and racket (brand, model and shape, or rental)
 - **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard
 - **Groups + playoffs:** round robin inside each group in a planned order, "Start playoffs now" whenever you want, A playoff for the top N per group and B playoff for the rest, 3rd place matches; seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A)
 - **Level scores:** a draw by default, or pick the winner; in playoffs a winner is required
@@ -17,6 +17,51 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Light and dark:** follows the device, or pick one in Settings
 
 Americano and Mexicano rank by average points per match, so players who sit out or join late aren't penalised.
+
+## Elo rating
+
+Every saved player has an Elo rating that moves after each finished match. It's a long-term indicator of level across tournaments. It never decides pairings: Mexicano still pairs by results inside its own tournament. The code is in [`src/domain/elo.ts`](src/domain/elo.ts); it isn't shown in the app yet.
+
+**Design choices**
+
+- **Fixed rules:** everyone starts at 1000 and the same formula and K apply to everyone, with no special rules for new players or self-assessment.
+- **Doubles:** each player has their own rating; a team is the average of its two players, and both partners get the same change. This suits rotating partners in Americano.
+- **The result decides the direction, the margin the size:** the winners always gain and the losers always lose. A bigger margin moves more, and a close win still counts for well over half of a whitewash.
+- **One scale for every format:** the margin is a share of what was counted, so 24-point Americano, first to 4 games, sets and time-based scoring all compare.
+- **Derived, not stored:** ratings are replayed from every finished match, oldest first. Every synced device gets the same numbers, and correcting an old result fixes everything after it.
+- **No retroactive effect from people leaving:** a player who opts out is frozen from that date and counts as 1000 for the others; earlier matches don't change. Guests always count as 1000 and have no rating.
+
+**The algorithm**
+
+For each finished match, in date order:
+
+```
+team      = (player1 + player2) / 2
+expected  = 1 / (1 + 10 ^ ((opponents − team) / 400))
+result    = 1 win, 0.5 draw, 0 loss
+margin    = (winner − loser) / (winner + loser)    0..1, points or games
+change    = 40 × (1 + margin) × (result − expected)
+```
+
+Both players on a team get `+change`, both opponents `−change`, so the club average stays at 1000.
+
+- **Sets:** the winner is decided by sets, the margin by total games (6-4 6-3 is 12-7). A win on fewer games than the losers gets no margin.
+- **Level score where the organizer picked a winner:** a win with margin 0.
+- **Draw:** result 0.5 and margin 0, so only the favourites lose a little.
+- **Walkovers** don't count.
+
+**In practice**
+
+| Match | Change |
+|---|---|
+| 1000 v 1000, 13-11 | ±22 |
+| 1000 v 1000, 16-8 | ±27 |
+| 1000 v 1000, 24-0 | ±40 |
+| 1100 v 1000, favourite wins 16-8 | ±19 |
+| 1100 v 1000, underdog wins 16-8 | ±34 |
+| 1100 v 1000, 12-12 | favourite −6, underdog +6 |
+
+A strong newcomer who keeps beating average teams reaches about 1200 in around ten wins. Ratings keep decimals and are shown rounded.
 
 ## Run it on another machine
 

@@ -2,11 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { deletePlayer, savePlayer, usePlayer } from "../data/store";
 import { newId } from "../domain/tournament";
-import type { Player } from "../domain/types";
+import type { Player, RacketShape } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { Avatar, resizePhoto } from "../ui/people";
 
 type Hand = "right" | "left" | "";
+type RacketKind = "" | "own" | "rental";
+type Shape = RacketShape | "";
+
+function FieldLabel({ children }: { children: string }) {
+  return <span className="mb-1.5 block text-xs font-semibold tracking-wider text-mute uppercase">{children}</span>;
+}
 
 export function PlayerEdit() {
   const { id } = useParams();
@@ -17,6 +23,10 @@ export function PlayerEdit() {
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const [hand, setHand] = useState<Hand>("");
+  const [racketKind, setRacketKind] = useState<RacketKind>("");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [shape, setShape] = useState<Shape>("");
   const [photo, setPhoto] = useState<string>();
   const [error, setError] = useState<string>();
 
@@ -26,12 +36,20 @@ export function PlayerEdit() {
     setNickname(existing.nickname ?? "");
     setEmail(existing.email ?? "");
     setHand(existing.hand ?? "");
+    const r = existing.racket;
+    setRacketKind(r === "rental" ? "rental" : r ? "own" : "");
+    setBrand(r && r !== "rental" ? (r.brand ?? "") : "");
+    setModel(r && r !== "rental" ? (r.model ?? "") : "");
+    setShape(r && r !== "rental" ? (r.shape ?? "") : "");
     setPhoto(existing.photo);
   }, [existing]);
 
   if (id && existing === undefined) return null;
 
   const save = async () => {
+    const own = { brand: brand.trim() || undefined, model: model.trim() || undefined, shape: shape || undefined };
+    const racket: Player["racket"] =
+      racketKind === "rental" ? "rental" : racketKind === "own" && (own.brand || own.model || own.shape) ? own : undefined;
     const player: Player = {
       id: existing?.id ?? newId(),
       createdAt: existing?.createdAt ?? Date.now(),
@@ -39,6 +57,7 @@ export function PlayerEdit() {
       nickname: nickname.trim() || undefined,
       email: email.trim() || undefined,
       hand: hand || undefined,
+      racket,
       photo,
     };
     await savePlayer(player);
@@ -95,7 +114,7 @@ export function PlayerEdit() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <div>
-            <span className="mb-1.5 block text-xs font-semibold tracking-wider text-mute uppercase">Plays</span>
+            <FieldLabel>Plays</FieldLabel>
             <Segmented<Hand>
               value={hand}
               onChange={setHand}
@@ -106,6 +125,39 @@ export function PlayerEdit() {
               ]}
             />
           </div>
+        </div>
+      </Section>
+
+      <Section title="Racket">
+        <div className="space-y-3">
+          <Segmented<RacketKind>
+            value={racketKind}
+            onChange={setRacketKind}
+            options={[
+              { value: "", label: "—" },
+              { value: "own", label: "Own racket" },
+              { value: "rental", label: "Rental" },
+            ]}
+          />
+          {racketKind === "own" && (
+            <>
+              <TextInput label="Brand" value={brand} placeholder="Optional" onChange={(e) => setBrand(e.target.value)} />
+              <TextInput label="Model" value={model} placeholder="Optional" onChange={(e) => setModel(e.target.value)} />
+              <div>
+                <FieldLabel>Shape</FieldLabel>
+                <Segmented<Shape>
+                  value={shape}
+                  onChange={setShape}
+                  options={[
+                    { value: "", label: "—" },
+                    { value: "round", label: "Round" },
+                    { value: "teardrop", label: "Teardrop" },
+                    { value: "diamond", label: "Diamond" },
+                  ]}
+                />
+              </div>
+            </>
+          )}
         </div>
       </Section>
 
