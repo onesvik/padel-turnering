@@ -38,9 +38,9 @@ export function reportEmail(t: Tournament, r: Report, opts: { club?: string; url
     out.push("", t.format === "groups" ? "GRUPPESPILL" : "SLUTTSTILLING");
     r.standings.forEach((l, i) => {
       const detail = team
-        ? `${record(l)}, ${signed(l.pointsFor - l.pointsAgainst)} i poengforskjell`
+        ? `${record(l)} (${signed(l.pointsFor - l.pointsAgainst)})`
         : `${l.pointsFor} poeng (${record(l)})`;
-      out.push(`${i + 1}. ${l.name} – ${detail}`);
+      out.push(`${i + 1}. ${l.name}: ${detail}`);
     });
     if (r.more) out.push(`… og ${r.more} til`);
   }
