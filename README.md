@@ -34,11 +34,11 @@ forventet = 1 / (1 + 10^((motstandere − lag) / 400))
 ```
 
 - **40:** hvor mye én kamp kan flytte ratingen.
-- **margin:** hvor stor seieren var, fra 0 (helt jevnt) til 1 (vant alt). Den regnes som (vinnerens poeng − taperens poeng) / alle poengene i kampen, så 16–8 gir 0,33. En stor seier gir opptil dobbelt så mye som en knepen.
+- **margin:** hvor stor seieren var, fra 0 (helt jevnt) til 1 (vant alt).
 - **resultat:** 1 for seier, 0,5 for uavgjort og 0 for tap.
-- **forventet:** sjansen for at laget ditt vinner, fra 0 til 1, ut fra ratingen før kampen. **lag** er snittet av deg og makkeren din, og **motstandere** er snittet av de to dere spiller mot. Tallet 400 bestemmer hvor mye forskjellen teller. Like lag har 0,5. Er dere 100 poeng bedre, er sjansen 0,64, og da gir seier mindre og tap mer.
+- **forventet:** sjansen for at laget vinner, regnet ut fra snittet av ratingene til spillerne på hvert lag.
 
-Makkeren din får samme endring som deg, og motstanderne får den samme med motsatt fortegn. To like lag og 16–8 gir altså ±27.
+Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn.
 
 Hvis du ikke vil være med, huker du av for **Leave out of Elo and stats** i spillerinnstillingene. Da er du ute fra og med den dagen.
 
