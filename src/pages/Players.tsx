@@ -26,7 +26,7 @@ export function Players() {
         }
       />
       <Section title="Groups">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-px pb-1">
           {groups.map((g) => (
             <Link
               key={g.id}

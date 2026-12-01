@@ -205,7 +205,7 @@ export function NewTournament() {
 
       {templates.length > 0 && (
         <Section title="Start from a template">
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-px pb-1">
             {templates.map((tpl) => (
               <span
                 key={tpl.id}

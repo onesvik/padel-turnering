@@ -144,7 +144,7 @@ export function Bracket({ t, playoff = "A", hideWinner }: { t: Tournament; playo
   };
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-2">
+    <div className="-mx-4 overflow-x-auto px-4 pt-px pb-2">
       <div className="flex min-w-max gap-3">
         {Array.from({ length: total }, (_, r) => {
           const entrants = bracketEntrants(bracket, pm, r);
