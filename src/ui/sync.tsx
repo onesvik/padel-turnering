@@ -1,5 +1,88 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { clubName, type SyncState, useSyncState } from "../data/sync";
+import { checkCode, clubName, connect, skipClub, type SyncState, useSyncState } from "../data/sync";
+import { Button, TextInput } from "./kit";
+import { CourtLogo } from "./logo";
+
+/** Code entry shared by the club screen and Settings: checks the code, confirms a club switch, connects. */
+export function useJoinClub(onJoined?: () => void) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const join = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const { club, other } = await checkCode(code);
+      if (
+        other &&
+        !confirm(
+          `This device has ${clubName(other)}'s players and tournaments. Switching to ${clubName(club)} removes them from this device and downloads ${clubName(club)}'s instead. ${clubName(other)} keeps its copy on the server, so entering its code again brings it back. Continue?`,
+        )
+      ) {
+        return;
+      }
+      await connect(code);
+      setCode("");
+      onJoined?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't connect");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { code, setCode, busy, error, join };
+}
+
+export function ClubCodeForm({ join }: { join: ReturnType<typeof useJoinClub> }) {
+  return (
+    <>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void join.join();
+        }}
+      >
+        <TextInput
+          type="password"
+          autoComplete="off"
+          placeholder="Club code"
+          aria-label="Club code"
+          value={join.code}
+          onChange={(e) => join.setCode(e.target.value)}
+        />
+        <Button type="submit" variant="primary" disabled={join.busy || !join.code.trim()}>
+          {join.busy ? "Checking…" : "Join"}
+        </Button>
+      </form>
+      {join.error && <p className="mt-2 text-sm text-loss">{join.error}</p>}
+    </>
+  );
+}
+
+/** First screen until this device has a club (or chose to stay local). */
+export function ClubGate() {
+  const join = useJoinClub();
+  return (
+    <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
+      <div className="w-full animate-rise">
+        <h1 className="mb-8">
+          <CourtLogo />
+        </h1>
+        <ClubCodeForm join={join} />
+        <button type="button" className="mt-8 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={() => void skipClub()}>
+          Local only
+        </button>
+        <p className="mt-1 text-xs text-mute">
+          Doesn't sync data with anyone: for personal use on this device. You can join a club later in Settings.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 const time = (at?: number) => (at ? new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined);
 

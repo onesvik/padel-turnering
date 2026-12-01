@@ -5,8 +5,8 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Formats:** pick Americano, Mexicano or Groups + playoffs, then fixed partners or a new partner each round (Team Americano, Team Mexicano; groups always use fixed partners). Groups + playoffs: any number of groups, playoffs none, A only or A + B, optional 3rd place match. The setup shows an estimate of rounds and playing time
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
-- **Players:** saved profiles with photo, nickname, playing hand and racket (brand, model and shape, or rental)
-- **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard
+- **Players:** saved profiles with photo, nickname, department, playing hand and racket (brand, model and shape, or rental); sort by name, matches, Elo, win rate or newest, and filter by department (also on the Stats leaderboard). Each club can keep its own department list in Settings, shared over sync; players then pick from it instead of typing
+- **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard by Elo (or win %, sessions, or share of points/games won, which compares across scoring types)
 - **Groups + playoffs:** round robin inside each group in a planned order, "Start playoffs now" whenever you want, A playoff for the top N per group and B playoff for the rest, 3rd place matches; seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A)
 - **Level scores:** a draw by default, or pick the winner; in playoffs a winner is required
 - **Undo:** every change in a tournament can be undone
@@ -100,7 +100,7 @@ One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in 
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
 4. **Club codes:** in the Worker, Settings → Variables and Secrets → add one **Secret** per club, named `CLUB_CODE_<CLUB>` (for example `CLUB_CODE_CAP`, `CLUB_CODE_GUTTA`). The code decides the club, and each club only sees its own data. Adding a club is adding a secret. Never put codes in git.
-5. In the app: Settings → Club sync → enter the code.
+5. In the app: the first screen asks for the club code (or "Local only", which syncs nothing). Later it is under Settings → Club sync.
 
 A device belongs to one club at a time. Entering another club's code swaps this device's data for that club's (after a confirm); the old club keeps its copy on the server.
 

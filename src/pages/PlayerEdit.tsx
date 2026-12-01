@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { deletePlayer, savePlayer, usePlayer } from "../data/store";
+import { deletePlayer, savePlayer, useDepartmentList, usePlayer, usePlayers } from "../data/store";
 import { newId } from "../domain/tournament";
-import { isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
+import { departmentKey, departments, isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { Avatar, resizePhoto } from "../ui/people";
 
@@ -23,6 +23,11 @@ export function PlayerEdit() {
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const [hand, setHand] = useState<Hand>("");
+  const [department, setDepartment] = useState("");
+  const known = departments(usePlayers() ?? []);
+  const clubList = useDepartmentList() ?? [];
+  /** The club list's spelling of a department, so " sales" saves as "Sales". */
+  const listed = (d: string) => clubList.find((x) => departmentKey(x) === departmentKey(d)) ?? d;
   const [racketKind, setRacketKind] = useState<RacketKind>("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
@@ -37,6 +42,7 @@ export function PlayerEdit() {
     setNickname(existing.nickname ?? "");
     setEmail(existing.email ?? "");
     setHand(existing.hand ?? "");
+    setDepartment(existing.department ?? "");
     const r = existing.racket;
     setRacketKind(r === "rental" ? "rental" : r ? "own" : "");
     setBrand(r && r !== "rental" ? (r.brand ?? "") : "");
@@ -62,6 +68,7 @@ export function PlayerEdit() {
       nickname: nickname.trim() || undefined,
       email: email.trim() || undefined,
       hand: hand || undefined,
+      department: listed(department).trim() || undefined,
       racket,
       photo,
     };
@@ -118,6 +125,46 @@ export function PlayerEdit() {
             placeholder="Optional"
             onChange={(e) => setEmail(e.target.value)}
           />
+          {clubList.length > 0 ? (
+            // The club keeps a list (Settings), so everyone picks the same name.
+            <label className="block">
+              <FieldLabel>Department</FieldLabel>
+              <span className="relative block">
+                <select
+                  value={listed(department)}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="w-full appearance-none rounded-xl bg-page/60 py-3 pr-10 pl-3.5 text-base text-ink ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
+                >
+                  <option value="">—</option>
+                  {/* A name from before the list, so it isn't lost by opening the form. */}
+                  {department.trim() && !clubList.includes(listed(department)) && <option value={department}>{department}</option>}
+                  {clubList.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron" className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 rotate-90 text-mute" />
+              </span>
+            </label>
+          ) : (
+            <>
+              <TextInput
+                label="Department"
+                value={department}
+                placeholder="Optional"
+                list="departments"
+                autoComplete="off"
+                onChange={(e) => setDepartment(e.target.value)}
+              />
+              {/* Suggests the departments already in use, so everyone writes them the same way. */}
+              <datalist id="departments">
+                {known.map((d) => (
+                  <option key={d.key} value={d.name} />
+                ))}
+              </datalist>
+            </>
+          )}
           <div>
             <FieldLabel>Plays</FieldLabel>
             <Segmented<Hand>

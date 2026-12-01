@@ -1,9 +1,9 @@
-import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { usePlayer, usePlayers, useTournaments } from "../data/store";
-import { computeElo, eloStart } from "../domain/elo";
+import { eloStart } from "../domain/elo";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
-import { isLeftOut, racketLabel, ratedOn } from "../domain/types";
+import { isLeftOut, racketLabel } from "../domain/types";
+import { useRatings } from "../ui/elo";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -16,11 +16,7 @@ export function PlayerProfile() {
   const saved = usePlayers();
   const players = saved ?? [];
   const tournaments = useTournaments();
-  const ratings = useMemo(() => {
-    if (!tournaments) return undefined;
-    const byId = new Map((saved ?? []).map((p) => [p.id, p]));
-    return computeElo(tournaments, { isRated: (pid, date) => ratedOn(byId.get(pid), date) });
-  }, [tournaments, saved]);
+  const ratings = useRatings(saved, tournaments);
   if (player === undefined || !tournaments || !ratings) return null;
   if (!player) return <PageHeader back title="Not found" />;
 
@@ -75,16 +71,7 @@ export function PlayerProfile() {
         <Avatar name={player.name} photo={player.photo} size={104} />
         <div className="min-w-0">
           <h1 className="font-display text-5xl leading-[0.9] font-extrabold break-words uppercase">{player.name}</h1>
-          <div className="mt-1.5 text-sm text-mute">
-            {[player.nickname && `“${player.nickname}”`, player.hand && `${player.hand}-handed`].filter(Boolean).join(" · ") ||
-              `Since ${new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
-          </div>
-          {racketLabel(player.racket) && <div className="mt-1 text-sm text-mute">{racketLabel(player.racket)}</div>}
-          {player.email && (
-            <a href={`mailto:${player.email}`} className="mt-1 block truncate text-sm text-accent">
-              {player.email}
-            </a>
-          )}
+          {player.nickname && <div className="mt-1.5 text-sm text-mute">“{player.nickname}”</div>}
         </div>
       </div>
 
@@ -94,23 +81,23 @@ export function PlayerProfile() {
         </Empty>
       ) : (
         <>
-          <Card className="mb-2 px-4 py-6 text-center">
-            <div className="text-[10px] font-bold tracking-widest text-mute uppercase">Elo</div>
-            <div className="mt-1 font-display text-7xl leading-none font-extrabold text-accent tabular">
-              {Math.round(elo?.rating ?? eloStart)}
+          <div className="mb-4 py-4 text-center">
+            <div className="flex items-baseline justify-center gap-2 font-display text-7xl leading-none font-extrabold text-accent uppercase tabular">
+              <span>Elo</span>
+              <span>{Math.round(elo?.rating ?? eloStart)}</span>
             </div>
-            <div className="mt-2 text-sm text-mute tabular">
-              {rank
-                ? [
-                    `#${rank} of ${rated.length} in the club`,
-                    `peak ${Math.round(elo!.peak)}`,
-                    lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "Starting rating · moves after the first match"}
-            </div>
-          </Card>
+            {rank && (
+              <div className="mt-2 text-sm text-mute tabular">
+                {[
+                  `#${rank} of ${rated.length} in the club`,
+                  `peak ${Math.round(elo!.peak)}`,
+                  lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            )}
+          </div>
 
           {s.matches === 0 ? (
             <Empty icon="chart" title="No matches yet">
@@ -214,6 +201,35 @@ export function PlayerProfile() {
           )}
         </>
       )}
+
+      <Section title="Player info">
+        <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line text-sm">
+          {[
+            { label: "Department", value: player.department },
+            { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
+            { label: "Racket", value: racketLabel(player.racket) },
+            {
+              label: "Email",
+              value: player.email && (
+                <a href={`mailto:${player.email}`} className="text-accent">
+                  {player.email}
+                </a>
+              ),
+            },
+            {
+              label: "Member since",
+              value: new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+            },
+          ]
+            .filter((row) => row.value)
+            .map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-mute">{row.label}</span>
+                <span className="min-w-0 truncate text-right font-semibold">{row.value}</span>
+              </div>
+            ))}
+        </div>
+      </Section>
     </>
   );
 }

@@ -23,7 +23,10 @@ export interface Outbox {
   at: number;
 }
 
-export type SyncKind = "players" | "tournaments" | "groups" | "templates";
+/** Settings that belong to the club and are shared with its devices, one record per setting. */
+export type ClubSetting = { id: "departments"; departments: string[] };
+
+export type SyncKind = "players" | "tournaments" | "groups" | "templates" | "club";
 
 /** Browser storage for now. Everything goes through ./store, so a cloud backend can replace this later. */
 export const db = new Dexie("padel") as Dexie & {
@@ -34,6 +37,7 @@ export const db = new Dexie("padel") as Dexie & {
   templates: EntityTable<Template, "id">;
   history: EntityTable<Snapshot, "id">;
   outbox: EntityTable<Outbox, "key">;
+  club: EntityTable<ClubSetting, "id">;
 };
 
 db.version(1).stores({
@@ -53,4 +57,8 @@ db.version(3).stores({
 
 db.version(4).stores({
   outbox: "key",
+});
+
+db.version(5).stores({
+  club: "id",
 });
