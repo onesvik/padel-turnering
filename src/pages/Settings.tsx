@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
-import { exportBackup, importBackup } from "../data/store";
+import { exportBackup, importBackup, saveDepartmentList, useDepartmentList } from "../data/store";
 import { disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
-import { Button, Card, PageHeader, Section, Segmented } from "../ui/kit";
+import { Button, Card, IconButton, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { ClubCodeForm, SyncDot, syncLabel, useJoinClub } from "../ui/sync";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
 
@@ -72,6 +72,8 @@ export function Settings() {
       </Section>
 
       <ClubSync />
+
+      <Departments />
 
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">
@@ -149,6 +151,62 @@ export function Settings() {
   );
 }
 
+/** The club's department list. Players pick from it, so the Players and Stats filters group everyone right. */
+function Departments() {
+  const list = useDepartmentList();
+  const [name, setName] = useState("");
+  if (!list) return null;
+  const taken = list.some((d) => d.toLowerCase() === name.trim().toLowerCase());
+  const add = () => {
+    if (!name.trim() || taken) return;
+    void saveDepartmentList([...list, name]);
+    setName("");
+  };
+
+  return (
+    <Section title="Departments">
+      <p className="mb-3 text-sm text-mute">
+        {list.length
+          ? "Players choose their department from this list, so everyone in the same department is grouped together."
+          : "Add the club's departments so players choose from a list instead of typing. Without a list, they type it themselves."}
+      </p>
+      {list.length > 0 && (
+        <div className="mb-3 divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+          {list.map((d) => (
+            <div key={d} className="flex items-center gap-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate font-semibold">{d}</span>
+              <IconButton
+                icon="trash"
+                label={`Remove ${d}`}
+                className="text-mute"
+                onClick={() => {
+                  if (confirm(`Remove ${d} from the list? Players already in it keep it, but nobody new can pick it.`)) {
+                    void saveDepartmentList(list.filter((x) => x !== d));
+                  }
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <TextInput placeholder="New department" aria-label="New department" value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" icon="plus" disabled={!name.trim() || taken}>
+          Add
+        </Button>
+      </form>
+      {taken && <p className="mt-2 text-sm text-mute">Already on the list.</p>}
+      <p className="mt-2 text-xs text-mute">Shared with every device in the club.</p>
+    </Section>
+  );
+}
+
 function ClubSync() {
   const sync = useSyncState();
   const [connected, setConnected] = useState<boolean>();
@@ -169,7 +227,7 @@ function ClubSync() {
             {syncLabel(sync)}
           </div>
           <p className="mt-2 text-mute">
-            Players, tournaments, groups and templates are shared with every device that has this club's code. Each
+            Players, tournaments, groups, templates and the department list are shared with every device that has this club's code. Each
             club has its own code and only sees its own data. If two devices change the same tournament, the last save
             wins, so let one device keep score.
           </p>

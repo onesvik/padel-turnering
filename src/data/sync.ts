@@ -42,6 +42,7 @@ const tables = {
   tournaments: db.tournaments,
   groups: db.groups,
   templates: db.templates,
+  club: db.club,
 } as const;
 const kinds = Object.keys(tables) as SyncKind[];
 
@@ -155,7 +156,7 @@ export async function syncNow() {
 /** Applies changes from the server, except for records with unsent local edits. */
 async function apply(changes: Change[]) {
   if (changes.length === 0) return;
-  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates, db.outbox, db.history], async () => {
+  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates, db.club, db.outbox, db.history], async () => {
     for (const c of changes) {
       if (!kinds.includes(c.kind) || (await db.outbox.get(`${c.kind}:${c.id}`))) continue;
       const table = tables[c.kind] as typeof db.players;
@@ -219,7 +220,7 @@ export async function connect(code: string) {
     }
     clearInterval(pollTimer);
     clearTimeout(pushTimer);
-    const local = [db.players, db.tournaments, db.groups, db.templates, db.history, db.outbox];
+    const local = [db.players, db.tournaments, db.groups, db.templates, db.club, db.history, db.outbox];
     await db.transaction("rw", local, () => Promise.all(local.map((t) => t.clear())));
   }
   await db.settings.bulkPut([

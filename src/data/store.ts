@@ -2,7 +2,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { PlayerGroup, Template } from "../domain/presets";
 import type { Id, Player, Tournament } from "../domain/types";
 import { backupLibrarySoon, backupMilestone } from "./backup";
-import { db } from "./db";
+import { type ClubSetting, db } from "./db";
 import { enqueue, enqueueMany } from "./sync";
 
 export const usePlayers = () =>
@@ -111,6 +111,18 @@ export const deleteTemplate = withLibraryBackup(async (id: Id) => {
   await enqueue("templates", id);
 });
 
+/** The club's own list of departments, or empty when the club hasn't made one (players then type freely). */
+export const useDepartmentList = () =>
+  useLiveQuery(() => db.club.get("departments").then((r) => r?.departments ?? []), []);
+
+/** Saves the list trimmed, without blanks or the same name twice (ignoring case), sorted. */
+export async function saveDepartmentList(names: string[]) {
+  const seen = new Map<string, string>();
+  for (const n of names.map((x) => x.trim()).filter(Boolean)) if (!seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n);
+  await db.club.put({ id: "departments", departments: [...seen.values()].sort((a, b) => a.localeCompare(b)) });
+  await enqueue("club", "departments");
+}
+
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   return (await db.settings.get(key))?.value as T | undefined;
 }
@@ -124,6 +136,7 @@ interface Backup {
   tournaments: Tournament[];
   groups?: PlayerGroup[];
   templates?: Template[];
+  club?: ClubSetting[];
 }
 
 export async function exportBackup(): Promise<Blob> {
@@ -135,6 +148,7 @@ export async function exportBackup(): Promise<Blob> {
     tournaments: await db.tournaments.toArray(),
     groups: await db.groups.toArray(),
     templates: await db.templates.toArray(),
+    club: await db.club.toArray(),
   };
   return new Blob([JSON.stringify(backup)], { type: "application/json" });
 }
@@ -145,17 +159,19 @@ export async function importBackup(file: File): Promise<{ players: number; tourn
   if (data.app !== "padel" || !Array.isArray(data.players) || !Array.isArray(data.tournaments)) {
     throw new Error("This isn't a padELO backup file");
   }
-  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates], async () => {
+  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates, db.club], async () => {
     await db.players.bulkPut(data.players ?? []);
     await db.tournaments.bulkPut(data.tournaments ?? []);
     await db.groups.bulkPut(data.groups ?? []);
     await db.templates.bulkPut(data.templates ?? []);
+    await db.club.bulkPut(data.club ?? []);
   });
   await Promise.all([
     enqueueMany("players", data.players.map((x) => x.id)),
     enqueueMany("tournaments", data.tournaments.map((x) => x.id)),
     enqueueMany("groups", (data.groups ?? []).map((x) => x.id)),
     enqueueMany("templates", (data.templates ?? []).map((x) => x.id)),
+    enqueueMany("club", (data.club ?? []).map((x) => x.id)),
   ]);
   return { players: data.players.length, tournaments: data.tournaments.length };
 }
