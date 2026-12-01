@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useSyncExternalStore } from "react";
 import type { Id } from "../domain/types";
-import { db, type SyncKind } from "./db";
+import { db, moveToTrash, type SyncKind } from "./db";
 
 /**
  * Club sync (see worker/index.ts). Saves land in browser storage first and are queued in
@@ -156,11 +156,12 @@ export async function syncNow() {
 /** Applies changes from the server, except for records with unsent local edits. */
 async function apply(changes: Change[]) {
   if (changes.length === 0) return;
-  await db.transaction("rw", [db.players, db.tournaments, db.groups, db.templates, db.club, db.outbox, db.history], async () => {
+  await db.transaction("rw", [...Object.values(tables), db.outbox, db.history, db.trash], async () => {
     for (const c of changes) {
       if (!kinds.includes(c.kind) || (await db.outbox.get(`${c.kind}:${c.id}`))) continue;
       const table = tables[c.kind] as typeof db.players;
       if (c.data === null) {
+        await moveToTrash(c.kind, await table.get(c.id));
         await table.delete(c.id);
         if (c.kind === "tournaments") await db.history.where("tournamentId").equals(c.id).delete();
       } else {
@@ -220,7 +221,7 @@ export async function connect(code: string) {
     }
     clearInterval(pollTimer);
     clearTimeout(pushTimer);
-    const local = [db.players, db.tournaments, db.groups, db.templates, db.club, db.history, db.outbox];
+    const local = [...Object.values(tables), db.history, db.outbox, db.trash];
     await db.transaction("rw", local, () => Promise.all(local.map((t) => t.clear())));
   }
   await db.settings.bulkPut([

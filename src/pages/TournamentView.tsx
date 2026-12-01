@@ -684,7 +684,7 @@ function Menu({
           variant="danger"
           icon="trash"
           onClick={() => {
-            if (!confirm(`Delete "${t.name}"? Its results disappear from everyone's stats. A copy is kept in the backups on this Mac.`)) return;
+            if (!confirm(`Delete "${t.name}"? Its results leave everyone's Elo and stats, on every device in the club. You can put it back from Settings → Recently deleted.`)) return;
             void backupTournament(t, "before delete")
               .then(() => deleteTournament(t.id))
               .then(() => navigate("/", { replace: true }));

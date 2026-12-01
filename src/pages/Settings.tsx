@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
-import { exportBackup, importBackup, saveDepartmentList, useDepartmentList } from "../data/store";
+import type { SyncKind } from "../data/db";
+import { exportBackup, importBackup, restoreTrashed, saveDepartmentList, useDepartmentList, useTrash } from "../data/store";
 import { disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
 import { Button, Card, IconButton, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { ClubCodeForm, SyncDot, syncLabel, useJoinClub } from "../ui/sync";
@@ -74,6 +75,8 @@ export function Settings() {
       <ClubSync />
 
       <Departments />
+
+      <RecentlyDeleted />
 
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">
@@ -148,6 +151,42 @@ export function Settings() {
         </div>
       </Section>
     </>
+  );
+}
+
+const kindLabel: Record<SyncKind, string> = {
+  tournaments: "Tournament",
+  players: "Player",
+  groups: "Group",
+  templates: "Template",
+  club: "Club setting",
+};
+
+function RecentlyDeleted() {
+  const trash = useTrash();
+  if (!trash?.length) return null;
+  return (
+    <Section title="Recently deleted">
+      <p className="mb-3 text-sm text-mute">
+        Deleted here or on another device in the club. Restoring puts it back everywhere, and Elo and stats count its
+        matches again.
+      </p>
+      <div className="max-h-96 divide-y divide-line overflow-y-auto rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+        {trash.map((t) => (
+          <div key={t.key} className="flex items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{t.name}</div>
+              <div className="text-xs text-mute">
+                {kindLabel[t.kind]} · deleted {when(new Date(t.deletedAt).toISOString())}
+              </div>
+            </div>
+            <Button className="px-3 py-2" onClick={() => void restoreTrashed(t)}>
+              Restore
+            </Button>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 
