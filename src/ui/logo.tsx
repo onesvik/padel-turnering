@@ -3,6 +3,23 @@ import { useId } from "react";
 /** Two gently curved seams running rim to rim, like a real ball. */
 const seams = "M0.6 6.2C4.6 8.6 7.6 14.4 8.4 24.4M23.4 17.8C19.4 15.4 16.4 9.6 15.6 -0.4";
 
+/** The logo's seams scaled to a radius-9 ball, for the line-drawn version. */
+const lineSeams = "M3.45 7.65C6.45 9.45 8.7 13.8 9.3 21.3M20.55 16.35C17.55 14.55 15.3 10.2 14.7 2.7";
+
+/** The logo ball as a line drawing in currentColor, for icons. */
+export function BallLines({ className = "", strokeWidth = 2 }: { className?: string; strokeWidth?: number }) {
+  const clip = `${useId()}-ball`;
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" className={className} aria-hidden>
+      <clipPath id={clip}>
+        <circle cx="12" cy="12" r="9" />
+      </clipPath>
+      <circle cx="12" cy="12" r="9" />
+      <path d={lineSeams} clipPath={`url(#${clip})`} />
+    </svg>
+  );
+}
+
 /**
  * "PAD" in line white, "EL" in ball yellow, and the "O" drawn as a padel ball (white seams with a soft
  * green edge, so they show at small sizes too). Sized by font-size.
