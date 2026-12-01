@@ -50,7 +50,7 @@ In Chrome or Edge, use "Install padELO" in the address bar to get it as a Mac ap
 
 One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in a D1 database. Every device with the club code shares players, tournaments, groups and templates. The last save wins, so let one device keep score and the rest watch. Without a code the app stays local only.
 
-1. **D1:** Storage & Databases → D1 → Create, name `padel`, location Western Europe. Copy the database ID into `database_id` in `wrangler.jsonc`.
+1. **D1:** Storage & Databases → D1 → Create, name `cap-padel`, location Western Europe. Copy the database ID into `database_id` in `wrangler.jsonc`.
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
 4. **Club code:** in the Worker, Settings → Variables and Secrets → add a **Secret** `CLUB_CODE`. Never put it in git.
