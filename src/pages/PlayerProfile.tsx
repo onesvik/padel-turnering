@@ -209,6 +209,7 @@ export function PlayerProfile() {
           {[
             { label: "Department", value: player.department },
             { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
+            { label: "Side", value: player.side && `${player.side === "left" ? "Left" : "Right"} side` },
             { label: "Racket", value: racketLabel(player.racket) },
             {
               label: "Email",
