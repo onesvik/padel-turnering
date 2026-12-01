@@ -245,12 +245,15 @@ if (typeof window !== "undefined") {
   });
 }
 
+/** Club and admin codes are always upper case (the secrets are set that way), whatever was typed. */
+export const normalizeCode = (code: string) => code.trim().toUpperCase();
+
 /**
  * Checks a code without connecting. `other` is set when this device's data belongs to a
  * different club: connecting then replaces what's on this device.
  */
 export async function checkCode(code: string) {
-  const trimmed = code.trim();
+  const trimmed = normalizeCode(code);
   if (!trimmed) throw new Error("Enter the club code");
   const { club, admin } = await request(trimmed, Number.MAX_SAFE_INTEGER, []);
   const current = await getClub();
@@ -270,7 +273,7 @@ async function flush() {
  * club keeps its copy on the server), then the new club's data comes down.
  */
 export async function connect(code: string) {
-  const trimmed = code.trim();
+  const trimmed = normalizeCode(code);
   const { club, admin, other } = await checkCode(trimmed);
   if (other) {
     if (!(await flush())) {
@@ -306,7 +309,7 @@ export async function disconnect() {
 
 /** Swaps in the club's other code (admin for member or back) without uploading everything again. */
 export async function changeCode(code: string) {
-  const trimmed = code.trim();
+  const trimmed = normalizeCode(code);
   const { club, admin } = await checkCode(trimmed);
   if (club !== (await getClub())) throw new Error(`That code is for ${clubName(club)}, not this club`);
   await db.settings.bulkPut([

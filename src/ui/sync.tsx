@@ -48,13 +48,13 @@ export function ClubCodeForm({ join }: { join: ReturnType<typeof useJoinClub> })
       >
         <TextInput
           autoComplete="off"
-          autoCapitalize="none"
+          autoCapitalize="characters"
           autoCorrect="off"
           spellCheck={false}
           placeholder="Club code"
           aria-label="Club code"
           value={join.code}
-          onChange={(e) => join.setCode(e.target.value)}
+          onChange={(e) => join.setCode(e.target.value.toUpperCase())}
         />
         <Button type="submit" variant="primary" disabled={join.busy || !join.code.trim()}>
           {join.busy ? "Checking…" : "Join"}
