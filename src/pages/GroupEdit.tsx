@@ -6,8 +6,10 @@ import type { Id } from "../domain/types";
 import { Button, IconButton, PageHeader, Section, TextInput } from "../ui/kit";
 import { PasteNames } from "../ui/paste";
 import { Avatar, PersonPicker } from "../ui/people";
+import { useConfirmDelete } from "../ui/sync";
 
 export function GroupEdit() {
+  const confirmDelete = useConfirmDelete();
   const { id } = useParams();
   const existing = useGroup(id);
   const players = usePlayers() ?? [];
@@ -73,7 +75,7 @@ export function GroupEdit() {
           icon="trash"
           className="mt-3 w-full"
           onClick={() => {
-            if (!confirm(`Delete the group "${existing.name}"? The players themselves stay.`)) return;
+            if (!confirmDelete(`the group "${existing.name}"`, "The players themselves stay.")) return;
             void deleteGroup(existing.id).then(() => navigate("/players", { replace: true }));
           }}
         >
