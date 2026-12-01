@@ -100,7 +100,8 @@ One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in 
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
 4. **Club codes:** in the Worker, Settings → Variables and Secrets → add one **Secret** per club, named `CLUB_CODE_<CLUB>` (for example `CLUB_CODE_CAP`, `CLUB_CODE_GUTTA`). The code decides the club, and each club only sees its own data. Adding a club is adding a secret. Never put codes in git.
-5. In the app: the first screen asks for the club code (or "Local only", which syncs nothing). Later it is under Settings → Club sync.
+5. **Admin codes:** one more Secret per club, `CLUB_ADMIN_<CLUB>` (for example `CLUB_ADMIN_CAPGEMINI`). Admins can do everything; members, on the club code, can't reopen, edit or delete a finished tournament, delete players, or change the department list. The Worker enforces this and sends refused changes back, so the device puts them back too. Without an admin secret nobody can do those things.
+6. In the app: the first screen asks for the club code (or "Local only", which syncs nothing; on its own device that is admin). Later it is under Settings → Club sync, where a member can also enter the admin code.
 
 A device belongs to one club at a time. Entering another club's code swaps this device's data for that club's (after a confirm); the old club keeps its copy on the server.
 

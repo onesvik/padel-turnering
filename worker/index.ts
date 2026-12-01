@@ -5,10 +5,15 @@
  *
  * Each club is a Secret named CLUB_CODE_<CLUB> (CLUB_CODE_CAP, CLUB_CODE_GUTTA, ...). The code
  * decides the club, and a club only ever sees its own rows. Add a club = add a secret.
+ * CLUB_ADMIN_<CLUB> is that club's admin code: the same access, plus what rules.ts keeps
+ * from members. A refused change is answered with the server's version, so the device
+ * puts it back.
  *
  * A delete keeps the record's last data (deleted = 1), so nothing a device deletes is lost
  * for good: it can be put back from D1 even when no device still has it.
  */
+import { type Denied, denied } from "./rules";
+
 // Just the parts of the Workers runtime used here, so no extra type package is needed.
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
@@ -30,6 +35,7 @@ interface Env {
 }
 
 const codePrefix = "CLUB_CODE_";
+const adminPrefix = "CLUB_ADMIN_";
 
 const kinds = ["players", "tournaments", "groups", "templates", "club"];
 const maxChanges = 200;
@@ -56,15 +62,50 @@ async function sameCode(a: string, b: string) {
   return diff === 0;
 }
 
-/** The club whose code this is, e.g. "cap" for CLUB_CODE_CAP. Checks every club, so timing says nothing. */
-async function clubFor(code: string, env: Env) {
-  let club: string | undefined;
+/** Whose code this is, e.g. capgemini for CLUB_CODE_CAPGEMINI. Checks every code, so timing says nothing. */
+async function accessFor(code: string, env: Env) {
+  let access: { club: string; admin: boolean } | undefined;
   for (const [key, value] of Object.entries(env)) {
-    const name = key.slice(codePrefix.length);
-    if (!key.startsWith(codePrefix) || !/^[A-Z0-9_]+$/.test(name) || typeof value !== "string" || !value) continue;
-    if ((await sameCode(code, value)) && !club) club = name.toLowerCase();
+    const prefix = [codePrefix, adminPrefix].find((p) => key.startsWith(p));
+    const name = prefix && key.slice(prefix.length);
+    if (!name || !/^[A-Z0-9_]+$/.test(name) || typeof value !== "string" || !value) continue;
+    if ((await sameCode(code, value)) && !access) access = { club: name.toLowerCase(), admin: prefix === adminPrefix };
   }
-  return club;
+  return access;
+}
+
+const keyOf = (c: { kind: string; id: string }) => `${c.kind}:${c.id}`;
+
+/** Splits a member's changes into allowed and refused, by the stored version of each record. */
+async function check(env: Env, club: string, changes: Change[]) {
+  const { results } = await env.DB.prepare(
+    `SELECT kind, id, deleted, json_extract(data, '$.status') AS status FROM club_records
+     WHERE club = ?1 AND kind || ':' || id IN (SELECT value FROM json_each(?2))`,
+  )
+    .bind(club, JSON.stringify(changes.map(keyOf)))
+    .all<{ kind: string; id: string; deleted: number; status: string | null }>();
+  const stored = new Map(results.map((r) => [keyOf(r), { deleted: !!r.deleted, status: r.status ?? undefined }]));
+  const allowed: Change[] = [];
+  const refused: { change: Change; reason: Denied }[] = [];
+  for (const c of changes) {
+    const reason = denied(c.kind, c.data === null, stored.get(keyOf(c)));
+    if (reason) refused.push({ change: c, reason });
+    else allowed.push(c);
+  }
+  return { allowed, refused };
+}
+
+/** The server's current version of each record, for the device to put back. */
+async function currentOf(env: Env, club: string, changes: Change[]): Promise<Change[]> {
+  if (changes.length === 0) return [];
+  const { results } = await env.DB.prepare(
+    `SELECT kind, id, CASE WHEN deleted THEN NULL ELSE data END AS data FROM club_records
+     WHERE club = ?1 AND kind || ':' || id IN (SELECT value FROM json_each(?2))`,
+  )
+    .bind(club, JSON.stringify(changes.map(keyOf)))
+    .all<Change>();
+  const found = new Map(results.map((r) => [keyOf(r), r.data]));
+  return changes.map((c) => ({ kind: c.kind, id: c.id, data: found.get(keyOf(c)) ?? null }));
 }
 
 async function sync(request: Request, env: Env) {
@@ -72,8 +113,9 @@ async function sync(request: Request, env: Env) {
     return json({ error: "No club codes are set on the server" }, 500);
   }
   const code = request.headers.get("X-Club-Code") ?? "";
-  const club = code ? await clubFor(code, env) : undefined;
-  if (!club) return json({ error: "Wrong club code" }, 401);
+  const access = code ? await accessFor(code, env) : undefined;
+  if (!access) return json({ error: "Wrong club code" }, 401);
+  const { club, admin } = access;
 
   const text = await request.text();
   if (text.length > maxBytes) return json({ error: "Too much data in one request" }, 413);
@@ -90,13 +132,14 @@ async function sync(request: Request, env: Env) {
     return json({ error: "Bad change" }, 400);
   }
 
-  if (changes.length > 0) {
+  const { allowed, refused } = admin || changes.length === 0 ? { allowed: changes, refused: [] } : await check(env, club, changes);
+  if (allowed.length > 0) {
     const upsert = env.DB.prepare(
       `INSERT INTO club_records (club, kind, id, data, deleted, seq)
        VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM club_records))
        ON CONFLICT (club, kind, id) DO UPDATE SET data = COALESCE(?4, data), deleted = ?5, seq = excluded.seq`,
     );
-    await env.DB.batch(changes.map((c) => upsert.bind(club, c.kind, c.id, c.data, c.data === null ? 1 : 0)));
+    await env.DB.batch(allowed.map((c) => upsert.bind(club, c.kind, c.id, c.data, c.data === null ? 1 : 0)));
   }
 
   const { results } = await env.DB.prepare(
@@ -107,9 +150,14 @@ async function sync(request: Request, env: Env) {
   const last = results.at(-1);
   return json({
     club,
+    admin,
     cursor: last ? last.seq : since,
     more: results.length === 500,
-    changes: results.map((r) => ({ kind: r.kind, id: r.id, data: r.data })),
+    changes: [
+      ...results.map((r) => ({ kind: r.kind, id: r.id, data: r.data })),
+      ...(await currentOf(env, club, refused.map((r) => r.change))),
+    ],
+    refused: refused.map((r) => ({ kind: r.change.kind, id: r.change.id, reason: r.reason })),
   });
 }
 
