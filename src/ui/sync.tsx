@@ -73,10 +73,15 @@ export function ClubGate() {
           <CourtLogo />
         </h1>
         <ClubCodeForm join={join} />
-        <button type="button" className="mt-8 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={() => void skipClub()}>
+        <div className="my-6 flex items-center gap-3 text-xs font-semibold tracking-wider text-mute uppercase" role="separator">
+          <span className="h-px flex-1 bg-line" />
+          or
+          <span className="h-px flex-1 bg-line" />
+        </div>
+        <Button className="w-full" onClick={() => void skipClub()}>
           Local only
-        </button>
-        <p className="mt-1 text-xs text-mute">
+        </Button>
+        <p className="mt-2 text-center text-xs text-mute">
           Doesn't sync data with anyone: for personal use on this device. You can join a club later in Settings.
         </p>
       </div>
