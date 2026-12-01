@@ -82,9 +82,11 @@ export function PlayerProfile() {
       ) : (
         <>
           <div className="mb-4 py-4 text-center">
-            <div className="flex items-baseline justify-center gap-2 font-display text-7xl leading-none font-extrabold text-accent uppercase tabular">
-              <span>Elo</span>
-              <span>{Math.round(elo?.rating ?? eloStart)}</span>
+            <div className="flex items-baseline justify-center gap-2">
+              <span className="text-xs font-semibold tracking-wider text-mute uppercase">Elo</span>
+              <span className="font-display text-7xl leading-none font-extrabold text-accent tabular">
+                {Math.round(elo?.rating ?? eloStart)}
+              </span>
             </div>
             {rank && (
               <div className="mt-2 text-sm text-mute tabular">
