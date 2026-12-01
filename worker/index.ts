@@ -28,7 +28,7 @@ interface Env {
 
 const codePrefix = "CLUB_CODE_";
 
-const kinds = ["players", "tournaments", "groups", "templates"];
+const kinds = ["players", "tournaments", "groups", "templates", "club"];
 const maxChanges = 200;
 const maxBytes = 1_500_000;
 
