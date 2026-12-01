@@ -8,7 +8,47 @@ export interface Player {
   /** Resized JPEG as a data URL. */
   photo?: string;
   hand?: "left" | "right";
+  /** The racket they play with, or "rental" when they borrow one at the court. */
+  racket?: Racket | "rental";
+  /**
+   * When the player chose to be left out of Elo and stats. Dates are YYYY-MM-DD; `until` is
+   * exclusive and missing while they're still out. Kept as periods so leaving changes nothing
+   * that was played before.
+   */
+  leftOut?: { from: string; until?: string }[];
   createdAt: number;
+}
+
+/** True while the player is left out of Elo and stats. */
+export const isLeftOut = (p: Pick<Player, "leftOut"> | undefined) => !!p?.leftOut?.some((o) => o.until === undefined);
+
+/** Whether the player was in the Elo system on a tournament date. */
+export const ratedOn = (p: Pick<Player, "leftOut"> | undefined, date: string) =>
+  !p?.leftOut?.some((o) => o.from <= date && (o.until === undefined || date < o.until));
+
+/** Starts or ends a left-out period today. */
+export function setLeftOut(p: Pick<Player, "leftOut"> | undefined, out: boolean, today: string): Player["leftOut"] {
+  const periods = p?.leftOut ?? [];
+  if (out === isLeftOut(p)) return p?.leftOut;
+  if (out) return [...periods, { from: today }];
+  // Back in: close the open period, dropping it if it started today (nothing was missed).
+  return periods.flatMap((o) => (o.until !== undefined ? [o] : o.from >= today ? [] : [{ ...o, until: today }]));
+}
+
+export type RacketShape = "round" | "teardrop" | "diamond";
+
+export interface Racket {
+  brand?: string;
+  model?: string;
+  shape?: RacketShape;
+}
+
+/** "Bullpadel Vertex 04 · diamond", "Rental racket", or undefined. */
+export function racketLabel(racket: Player["racket"]): string | undefined {
+  if (racket === "rental") return "Rental racket";
+  if (!racket) return undefined;
+  const name = [racket.brand, racket.model].filter(Boolean).join(" ");
+  return [name, racket.shape].filter(Boolean).join(" · ") || undefined;
 }
 
 /**

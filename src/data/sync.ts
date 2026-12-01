@@ -9,14 +9,16 @@ import { db, type SyncKind } from "./db";
  */
 const codeKey = "club-code";
 const cursorKey = "sync-cursor";
+/** The club this device's data belongs to. Kept after disconnecting, so a switch can be caught. */
+const clubKey = "sync-club";
 const pollMs = 4000;
 const pushDelayMs = 1200;
 const batchSize = 100;
 
 export type SyncState =
   | { status: "off" }
-  | { status: "syncing" | "ok" | "offline"; at?: number }
-  | { status: "error"; message: string; at?: number };
+  | { status: "syncing" | "ok" | "offline"; at?: number; club?: string }
+  | { status: "error"; message: string; at?: number; club?: string };
 
 let state: SyncState = { status: "off" };
 const listeners = new Set<() => void>();
@@ -72,6 +74,7 @@ function schedulePush() {
 }
 
 export const getClubCode = async () => (await db.settings.get(codeKey))?.value as string | undefined;
+export const getClub = async () => (await db.settings.get(clubKey))?.value as string | undefined;
 
 async function request(code: string, since: number, changes: Change[]) {
   const res = await fetch("/api/sync", {
@@ -83,7 +86,7 @@ async function request(code: string, since: number, changes: Change[]) {
   if (!res.ok || !res.headers.get("content-type")?.includes("json")) {
     throw new Error(res.status === 404 ? "No sync server here" : `Sync failed (${res.status})`);
   }
-  return (await res.json()) as { cursor: number; more: boolean; changes: Change[] };
+  return (await res.json()) as { club: string; cursor: number; more: boolean; changes: Change[] };
 }
 
 /** Sends what's queued, then fetches what's new. Safe to call often. */
@@ -96,7 +99,9 @@ export async function syncNow() {
   }
   running = true;
   clearTimeout(pushTimer);
-  if (state.status !== "ok") setState({ status: "syncing", at: "at" in state ? state.at : undefined });
+  const club = await getClub();
+  const at = "at" in state ? state.at : undefined;
+  if (state.status !== "ok") setState({ status: "syncing", at, club });
   try {
     do {
       again = false;
@@ -125,11 +130,11 @@ export async function syncNow() {
         if (queued.length === batchSize) again = true;
       }
     } while (again);
-    setState({ status: "ok", at: Date.now() });
+    setState({ status: "ok", at: Date.now(), club });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Sync failed";
     const offline = e instanceof TypeError || !navigator.onLine;
-    setState(offline ? { status: "offline", at: "at" in state ? state.at : undefined } : { status: "error", message });
+    setState(offline ? { status: "offline", at, club } : { status: "error", message, at, club });
   } finally {
     running = false;
   }
@@ -169,24 +174,63 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** Connects with a code: checks it, uploads everything on this device, and pulls the club's data. */
-export async function connect(code: string) {
+/**
+ * Checks a code without connecting. `other` is set when this device's data belongs to a
+ * different club: connecting then replaces what's on this device.
+ */
+export async function checkCode(code: string) {
   const trimmed = code.trim();
   if (!trimmed) throw new Error("Enter the club code");
-  await request(trimmed, Number.MAX_SAFE_INTEGER, []);
+  const { club } = await request(trimmed, Number.MAX_SAFE_INTEGER, []);
+  const current = await getClub();
+  return { club, other: current && current !== club ? current : undefined };
+}
+
+/** Tries to send what's queued; true if nothing is left. */
+async function flush() {
+  if ((await db.outbox.count()) === 0) return true;
+  if (await getClubCode()) await syncNow();
+  return (await db.outbox.count()) === 0;
+}
+
+/**
+ * Connects with a code. Same club (or the first time): everything on this device is uploaded,
+ * then the club's data comes down. Another club: this device's data is removed first (the old
+ * club keeps its copy on the server), then the new club's data comes down.
+ */
+export async function connect(code: string) {
+  const trimmed = code.trim();
+  const { club, other } = await checkCode(trimmed);
+  if (other) {
+    if (!(await flush())) {
+      throw new Error(`Some changes haven't reached ${clubName(other)} yet. Go online and sync before switching.`);
+    }
+    clearInterval(pollTimer);
+    clearTimeout(pushTimer);
+    const local = [db.players, db.tournaments, db.groups, db.templates, db.history, db.outbox];
+    await db.transaction("rw", local, () => Promise.all(local.map((t) => t.clear())));
+  }
   await db.settings.bulkPut([
     { key: codeKey, value: trimmed },
     { key: cursorKey, value: 0 },
+    { key: clubKey, value: club },
   ]);
-  for (const kind of kinds) await enqueueMany(kind, await (tables[kind] as typeof db.players).toCollection().primaryKeys());
+  if (!other) {
+    for (const kind of kinds) await enqueueMany(kind, await (tables[kind] as typeof db.players).toCollection().primaryKeys());
+  }
   await startSync();
+  return club;
 }
 
-/** Stops syncing; the data stays on this device. */
+/** Stops syncing; the data stays on this device. Sends what's queued first, if it can. */
 export async function disconnect() {
+  await flush().catch(() => false);
   clearInterval(pollTimer);
   clearTimeout(pushTimer);
   await db.settings.bulkDelete([codeKey, cursorKey]);
   await db.outbox.clear();
   setState({ status: "off" });
 }
+
+/** "cap" -> "Cap". */
+export const clubName = (club: string) => club.charAt(0).toUpperCase() + club.slice(1).replace(/_/g, " ");

@@ -101,7 +101,8 @@ function finishRank(t: Tournament, pids: Set<Id>): number | undefined {
   return [bronze.teamA, bronze.teamB].some((id) => id && teamIds.has(id)) ? 4 : undefined;
 }
 
-export function playerStats(playerId: Id, tournaments: readonly Tournament[]): PlayerStats {
+/** `hidden`: saved players left out of stats; they never show up as partners or opponents. */
+export function playerStats(playerId: Id, tournaments: readonly Tournament[], hidden?: ReadonlySet<Id>): PlayerStats {
   const stats: PlayerStats = {
     tournaments: 0,
     titles: 0,
@@ -120,6 +121,7 @@ export function playerStats(playerId: Id, tournaments: readonly Tournament[]): P
   const opponents = new Map<PersonKey, Relation>();
   const bump = (map: Map<PersonKey, Relation>, t: Tournament, pid: Id, o: "won" | "lost" | "drawn") => {
     const { key, name } = keyOf(t, pid);
+    if (hidden?.has(key)) return;
     const r = map.get(key) ?? { key, name, matches: 0, won: 0, lost: 0 };
     r.matches++;
     if (o === "won") r.won++;

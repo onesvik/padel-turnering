@@ -5,7 +5,7 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Formats:** pick Americano, Mexicano or Groups + playoffs, then fixed partners or a new partner each round (Team Americano, Team Mexicano; groups always use fixed partners). Groups + playoffs: any number of groups, playoffs none, A only or A + B, optional 3rd place match. The setup shows an estimate of rounds and playing time
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
-- **Players:** saved profiles with photo, nickname and playing hand
+- **Players:** saved profiles with photo, nickname, playing hand and racket (brand, model and shape, or rental)
 - **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard
 - **Groups + playoffs:** round robin inside each group in a planned order, "Start playoffs now" whenever you want, A playoff for the top N per group and B playoff for the rest, 3rd place matches; seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A)
 - **Level scores:** a draw by default, or pick the winner; in playoffs a winner is required
@@ -17,6 +17,52 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Light and dark:** follows the device, or pick one in Settings
 
 Americano and Mexicano rank by average points per match, so players who sit out or join late aren't penalised.
+
+## Elo rating
+
+Every saved player has an Elo rating that moves after each finished match. It's a long-term indicator of level across tournaments. It never decides pairings: Mexicano still pairs by results inside its own tournament. The player profile shows it large, with club rank, peak and the change over the last session. The code is in [`src/domain/elo.ts`](src/domain/elo.ts).
+
+**Design choices**
+
+- **Fixed rules:** everyone starts at 1000 and the same formula and K apply to everyone, with no special rules for new players or self-assessment.
+- **Doubles:** each player has their own rating; a team is the average of its two players, and both partners get the same change. This suits rotating partners in Americano.
+- **The result decides the direction, the margin the size:** the winners always gain and the losers always lose. A bigger margin moves more, and a close win still counts for well over half of a whitewash.
+- **One scale for every format:** the margin is a share of what was counted, so 24-point Americano, first to 4 games, sets and time-based scoring all compare.
+- **Derived, not stored:** ratings are replayed from every finished match, oldest first. Every synced device gets the same numbers, and correcting an old result fixes everything after it.
+- **Only rated against rated:** a match counts only when each side has at least one rated player. Unrated players (guests, and players who left the system) count as 1000 in their team's average and never move. Playing a team where nobody is rated changes nobody's Elo.
+- **Leaving is not retroactive:** in the player's settings (the gear on their profile), "Leave out of Elo and stats" takes them out from that day. Their rating freezes, their profile shows no Elo or stats, and they disappear from the leaderboard and from everyone else's partners, opponents and head-to-head. Matches already played keep counting as they did. Unticking brings them back from where their rating stood.
+
+**The algorithm**
+
+For each finished match, in date order:
+
+```
+team      = (player1 + player2) / 2
+expected  = 1 / (1 + 10 ^ ((opponents − team) / 400))
+result    = 1 win, 0.5 draw, 0 loss
+margin    = (winner − loser) / (winner + loser)    0..1, points or games
+change    = 40 × (1 + margin) × (result − expected)
+```
+
+Rated players on a team get `+change`, rated opponents `−change`; when all four are rated the club average stays at 1000.
+
+- **Sets:** the winner is decided by sets, the margin by total games (6-4 6-3 is 12-7). A win on fewer games than the losers gets no margin.
+- **Level score where the organizer picked a winner:** a win with margin 0.
+- **Draw:** result 0.5 and margin 0, so only the favourites lose a little.
+- **Walkovers** don't count.
+
+**In practice**
+
+| Match | Change |
+|---|---|
+| 1000 v 1000, 13-11 | ±22 |
+| 1000 v 1000, 16-8 | ±27 |
+| 1000 v 1000, 24-0 | ±40 |
+| 1100 v 1000, favourite wins 16-8 | ±19 |
+| 1100 v 1000, underdog wins 16-8 | ±34 |
+| 1100 v 1000, 12-12 | favourite −6, underdog +6 |
+
+A strong newcomer who keeps beating average teams reaches about 1200 in around ten wins. Ratings keep decimals and are shown rounded.
 
 ## Run it on another machine
 
@@ -53,8 +99,10 @@ One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in 
 1. **D1:** Storage & Databases → D1 → Create, name `cap-padel`, location Western Europe. Copy the database ID into `database_id` in `wrangler.jsonc`.
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
-4. **Club code:** in the Worker, Settings → Variables and Secrets → add a **Secret** `CLUB_CODE`. Never put it in git.
+4. **Club codes:** in the Worker, Settings → Variables and Secrets → add one **Secret** per club, named `CLUB_CODE_<CLUB>` (for example `CLUB_CODE_CAP`, `CLUB_CODE_GUTTA`). The code decides the club, and each club only sees its own data. Adding a club is adding a secret. Never put codes in git.
 5. In the app: Settings → Club sync → enter the code.
+
+A device belongs to one club at a time. Entering another club's code swaps this device's data for that club's (after a confirm); the old club keeps its copy on the server.
 
 The D1 binding lives in `wrangler.jsonc`, not the dashboard; a deploy overwrites bindings added by hand. D1 Time Travel can restore the database to any point in the last 30 days (7 on the free plan).
 

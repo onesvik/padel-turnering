@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
 import { exportBackup, importBackup } from "../data/store";
-import { connect, disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
+import { checkCode, clubName, connect, disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
 import { Button, Card, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { SyncDot, syncLabel } from "../ui/sync";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
@@ -164,6 +164,15 @@ function ClubSync() {
     setBusy(true);
     setError(undefined);
     try {
+      const { club, other } = await checkCode(code);
+      if (
+        other &&
+        !confirm(
+          `This device has ${clubName(other)}'s players and tournaments. Switching to ${clubName(club)} removes them from this device and downloads ${clubName(club)}'s instead. ${clubName(other)} keeps its copy on the server, so entering its code again brings it back. Continue?`,
+        )
+      ) {
+        return;
+      }
       await connect(code);
       setCode("");
       setConnected(true);
@@ -185,8 +194,9 @@ function ClubSync() {
             {syncLabel(sync)}
           </div>
           <p className="mt-2 text-mute">
-            Players, tournaments, groups and templates are shared with every device that has the club code. If two
-            devices change the same tournament, the last save wins, so let one device keep score.
+            Players, tournaments, groups and templates are shared with every device that has this club's code. Each
+            club has its own code and only sees its own data. If two devices change the same tournament, the last save
+            wins, so let one device keep score.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button onClick={() => void syncNow()}>Sync now</Button>
@@ -205,8 +215,9 @@ function ClubSync() {
       ) : (
         <Card className="grid gap-3 p-4 text-sm">
           <p className="text-mute">
-            Enter the club code to share players and results with the club. Everything already on this device is
-            uploaded too, and replaces the club's copy of the same records.
+            Enter a club code to share players and results with that club. Everything already on this device is
+            uploaded too, and replaces the club's copy of the same records. Switching to another club later swaps this
+            device's data for that club's.
           </p>
           <form
             className="flex gap-2"
