@@ -214,7 +214,7 @@ function Departments() {
                   label={`Remove ${d}`}
                   className="text-mute"
                   onClick={() => {
-                    if (confirm(`Remove ${d} from the list? Players already in it keep it, but nobody new can pick it.`)) {
+                    if (confirm(`Remove ${d} from the club's list, for everyone? Players already in it keep it, but nobody new can pick it.`)) {
                       void saveDepartmentList(list.filter((x) => x !== d));
                     }
                   }}

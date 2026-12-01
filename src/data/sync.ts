@@ -112,6 +112,13 @@ export function useClubGate(): "loading" | "ask" | "in" {
   if (!rows) return "loading";
   return rows.some((r) => r?.value) ? "in" : "ask";
 }
+/** The club this device shares its data with, or undefined when it's local only. */
+export function useConnectedClub() {
+  const rows = useLiveQuery(() => db.settings.bulkGet([codeKey, clubKey]), []);
+  const [code, club] = rows ?? [];
+  return code?.value ? ((club?.value as string | undefined) ?? "") : undefined;
+}
+
 /** True when this device may change everything: it has the admin code, or isn't in a club. */
 export function useIsAdmin() {
   const rows = useLiveQuery(() => db.settings.bulkGet([codeKey, adminKey]), []);

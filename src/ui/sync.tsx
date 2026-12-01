@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { checkCode, clubName, connect, skipClub, type SyncState, useSyncNotice, useSyncState } from "../data/sync";
+import { checkCode, clubName, connect, skipClub, type SyncState, useConnectedClub, useSyncNotice, useSyncState } from "../data/sync";
 import { Button, TextInput } from "./kit";
 import { CourtLogo } from "./logo";
 
@@ -112,6 +112,25 @@ const colours: Record<SyncState["status"], string> = {
 export function SyncDot({ className = "" }: { className?: string }) {
   const s = useSyncState();
   return <span className={`inline-block size-2.5 shrink-0 rounded-full ${colours[s.status]} ${className}`} />;
+}
+
+/**
+ * Asks before deleting. In a club the delete reaches every device, which is easy to forget
+ * on a phone, so it says so in so many words.
+ */
+export function useConfirmDelete() {
+  const club = useConnectedClub();
+  return (what: string, detail?: string) =>
+    confirm(
+      [
+        `Delete ${what}?`,
+        club !== undefined && `This deletes it for everyone in ${club ? clubName(club) : "the club"}, on every device.`,
+        detail,
+        "You can put it back from Settings → Recently deleted.",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
 }
 
 /** Says, for a few seconds, when the server put back a change this device wasn't allowed to make. */

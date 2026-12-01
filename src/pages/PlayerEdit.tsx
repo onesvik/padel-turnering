@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { deletePlayer, savePlayer, useDepartmentList, usePlayer, usePlayers } from "../data/store";
 import { useIsAdmin } from "../data/sync";
+import { useConfirmDelete } from "../ui/sync";
 import { newId } from "../domain/tournament";
 import { departmentKey, departments, isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
@@ -20,6 +21,7 @@ export function PlayerEdit() {
   const existing = usePlayer(id);
   const navigate = useNavigate();
   const admin = useIsAdmin();
+  const confirmDelete = useConfirmDelete();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
@@ -242,7 +244,7 @@ export function PlayerEdit() {
           icon="trash"
           className="mt-3 w-full"
           onClick={() => {
-            if (!confirm(`Delete ${existing.name}? Their past results stay in old tournaments, but this profile and its stats go. You can put it back from Settings → Recently deleted.`)) return;
+            if (!confirmDelete(existing.name, "Their results stay in old tournaments, but this profile, its Elo and its stats go.")) return;
             void deletePlayer(existing.id).then(() => navigate("/players", { replace: true }));
           }}
         >

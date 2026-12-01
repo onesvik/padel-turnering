@@ -12,6 +12,7 @@ import { formatFor, formats, type Structure, structureOf, structures, today } fr
 import { Button, Icon, IconButton, PageHeader, plural, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
 import { PasteNames } from "../ui/paste";
 import { Avatar, type Pick, PersonPicker } from "../ui/people";
+import { useConfirmDelete } from "../ui/sync";
 
 type Kind = Scoring["kind"];
 
@@ -25,6 +26,7 @@ const defaults: Record<Kind, Scoring> = {
 const defaultName = () => `${new Date().toLocaleDateString("en-GB", { weekday: "long" })} padel`;
 
 export function NewTournament() {
+  const confirmDelete = useConfirmDelete();
   const navigate = useNavigate();
   const players = usePlayers() ?? [];
   const [name, setName] = useState(defaultName);
@@ -224,7 +226,7 @@ export function NewTournament() {
                   icon="x"
                   label={`Delete template ${tpl.name}`}
                   className="mr-1 size-8 text-mute"
-                  onClick={() => confirm(`Delete the template "${tpl.name}"?`) && void deleteTemplate(tpl.id)}
+                  onClick={() => confirmDelete(`the template "${tpl.name}"`) && void deleteTemplate(tpl.id)}
                 />
               </span>
             ))}

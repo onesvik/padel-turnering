@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { backupTournament } from "../data/backup";
 import { deleteTournament, mutateTournament, savePlayer, undo, usePlayers, useTournament, useUndoCount } from "../data/store";
 import { useIsAdmin } from "../data/sync";
+import { useConfirmDelete } from "../ui/sync";
 import { describeScoring } from "../domain/scoring";
 import { individualStandings, teamStandings } from "../domain/standings";
 import {
@@ -613,6 +614,7 @@ function Menu({
   const navigate = useNavigate();
   const admin = useIsAdmin();
   const locked = t.status === "finished" && !admin;
+  const confirmDelete = useConfirmDelete();
   const [editingCourts, setEditingCourts] = useState(false);
   const [courts, setCourtNames] = useState(t.courts);
   if (editingCourts) {
@@ -696,7 +698,7 @@ function Menu({
             variant="danger"
             icon="trash"
             onClick={() => {
-              if (!confirm(`Delete "${t.name}"? Its results leave everyone's Elo and stats, on every device in the club. You can put it back from Settings → Recently deleted.`)) return;
+              if (!confirmDelete(`"${t.name}"`, "Its results leave everyone's Elo and stats.")) return;
               void backupTournament(t, "before delete")
                 .then(() => deleteTournament(t.id))
                 .then(() => navigate("/", { replace: true }));
