@@ -5,7 +5,8 @@
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center font-display leading-none font-extrabold uppercase ${className}`} aria-label="padELO" role="img">
-      <span className="text-court">Pad</span>
+      {/* Outlined in court-line white; the stroke is painted behind the fill so the letters keep their shape. */}
+      <span className="text-court [paint-order:stroke_fill] [-webkit-text-stroke:0.06em_var(--color-chalk)]">Pad</span>
       {/* Baseline-aligned, so the ball's bottom sits on the baseline; 0.8em is the cap height of the
           display font, so its top meets the top of the L. The ring's outer edge touches the viewBox. */}
       <span className="ml-[0.06em] inline-flex items-baseline rounded-[0.14em] bg-ball px-[0.1em] text-ball-ink">
