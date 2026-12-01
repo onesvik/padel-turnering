@@ -205,6 +205,7 @@ export function PlayerProfile() {
       <Section title="Player info">
         <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line text-sm">
           {[
+            { label: "Department", value: player.department },
             { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
             { label: "Racket", value: racketLabel(player.racket) },
             {

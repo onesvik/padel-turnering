@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
 import { headToHead, playerStats, winRate } from "../domain/stats";
-import { type Id, isLeftOut } from "../domain/types";
+import { departmentKey, departments, type Id, isLeftOut } from "../domain/types";
 import { useRatings } from "../ui/elo";
-import { Card, Empty, PageHeader, pct, plural, Section, Segmented } from "../ui/kit";
+import { Card, Empty, PageHeader, Picker, pct, plural, Section, Segmented } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
 type Sort = "elo" | "rate" | "sessions" | "share";
@@ -20,6 +20,8 @@ export function Stats() {
   const players = everyone.filter((p) => !hidden.has(p.id));
   const tournaments = loaded ?? [];
   const [sort, setSort] = useState<Sort>("elo");
+  const [dept, setDept] = useState("");
+  const depts = departments(players);
   const [a, setA] = useState<Id>("");
   const [b, setB] = useState<Id>("");
 
@@ -45,7 +47,9 @@ export function Stats() {
       y.s.matches - x.s.matches,
   );
 
-  const fadeFew = ranked && rows.some((r) => r.s.matches >= minMatches);
+  // The department filter narrows the leaderboard only; head-to-head still lists everyone.
+  const board = dept ? rows.filter((r) => departmentKey(r.p.department) === dept) : rows;
+  const fadeFew = ranked && board.some((r) => r.s.matches >= minMatches);
   const h = a && b && a !== b ? headToHead(a, b, tournaments) : undefined;
   const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? "";
 
@@ -58,7 +62,22 @@ export function Stats() {
         </Empty>
       ) : (
         <>
-          <Section title="Leaderboard">
+          <Section
+            title="Leaderboard"
+            aside={
+              depts.length > 0 && (
+                <div className="text-xs">
+                  <Picker
+                    icon="users"
+                    label="Filter by department"
+                    value={dept}
+                    onChange={setDept}
+                    options={[{ value: "", label: "All departments" }, ...depts.map((d) => ({ value: d.key, label: d.name }))]}
+                  />
+                </div>
+              )
+            }
+          >
             <div className="mb-3">
               <Segmented<Sort>
                 value={sort}
@@ -72,7 +91,8 @@ export function Stats() {
               />
             </div>
             <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
-              {rows.map((r, i) => (
+              {board.length === 0 && <div className="py-3 text-sm text-mute">Nobody in this department has played yet.</div>}
+              {board.map((r, i) => (
                 <Link key={r.p.id} to={`/players/${r.p.id}`} className={`flex items-center gap-3 py-2.5 ${fadeFew && r.s.matches < minMatches ? "opacity-60" : ""}`}>
                   <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{i + 1}</span>
                   <Avatar name={r.p.name} photo={r.p.photo} size={36} />

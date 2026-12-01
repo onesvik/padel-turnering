@@ -221,6 +221,41 @@ export function PageHeader({ title, back, actions, kicker }: { title: ReactNode;
   );
 }
 
+/** A small text button that opens the phone's own picker (a native select laid invisibly on top). */
+export function Picker<T extends string>({
+  icon,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  icon: IconName;
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <label className="relative flex min-w-0 items-center gap-1.5 font-semibold text-ink">
+      <Icon name={icon} className="size-4 shrink-0" />
+      <span className="truncate">{options.find((o) => o.value === value)?.label}</span>
+      <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-mute" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="mb-7">
