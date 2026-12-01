@@ -4,9 +4,9 @@ import { useGroups, usePlayers, useTournaments } from "../data/store";
 import { clubName, useSyncState } from "../data/sync";
 import { eloStart } from "../domain/elo";
 import { playerStats, winRate } from "../domain/stats";
-import { isLeftOut } from "../domain/types";
+import { departmentKey, departments, isLeftOut } from "../domain/types";
 import { useRatings } from "../ui/elo";
-import { Empty, Icon, PageHeader, pct, plural, Section, TextInput } from "../ui/kit";
+import { Empty, Icon, PageHeader, Picker, pct, plural, Section, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
 type Sort = "name" | "matches" | "elo" | "rate" | "newest";
@@ -29,6 +29,7 @@ export function Players() {
   const club = "club" in sync && sync.club ? clubName(sync.club) : undefined;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name");
+  const [dept, setDept] = useState("");
   const q = query.trim().toLowerCase();
 
   const all = (players ?? []).map((p) => {
@@ -36,7 +37,13 @@ export function Players() {
     const s = playerStats(p.id, tournaments);
     return { p, s, out, elo: ratings?.get(p.id)?.rating ?? eloStart, rate: winRate(s) };
   });
-  const shown = all.filter(({ p }) => !q || p.name.toLowerCase().includes(q) || p.nickname?.toLowerCase().includes(q));
+  const depts = departments(players ?? []);
+  const filtered = !!q || !!dept;
+  const shown = all.filter(
+    ({ p }) =>
+      (!dept || departmentKey(p.department) === dept) &&
+      (!q || p.name.toLowerCase().includes(q) || p.nickname?.toLowerCase().includes(q)),
+  );
   const byName = (x: (typeof all)[number], y: (typeof all)[number]) => x.p.name.localeCompare(y.p.name);
   shown.sort((x, y) => {
     if (sort === "name") return byName(x, y);
@@ -84,26 +91,20 @@ export function Players() {
           <TextInput placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
           <div className="mt-2 flex items-center justify-between gap-3 border-b border-line pb-2 text-xs text-mute">
             <span className="tabular">
-              {q ? `${shown.length} of ${plural(all.length, "player")}` : plural(all.length, "player")}
+              {filtered ? `${shown.length} of ${plural(all.length, "player")}` : plural(all.length, "player")}
             </span>
-            <label className="relative flex items-center gap-1.5 font-semibold text-ink">
-              <Icon name="sort" className="size-4" />
-              <span>{sorts.find((s) => s.value === sort)?.label}</span>
-              <Icon name="chevron" className="size-3.5 rotate-90 text-mute" />
-              {/* The native picker sits invisibly on top, so phones get their own list. */}
-              <select
-                aria-label="Sort players"
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              >
-                {sorts.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex min-w-0 items-center gap-4">
+              {depts.length > 0 && (
+                <Picker
+                  icon="users"
+                  label="Filter by department"
+                  value={dept}
+                  onChange={setDept}
+                  options={[{ value: "", label: "All departments" }, ...depts.map((d) => ({ value: d.key, label: d.name }))]}
+                />
+              )}
+              <Picker icon="sort" label="Sort players" value={sort} onChange={setSort} options={sorts} />
+            </div>
           </div>
         </div>
       )}

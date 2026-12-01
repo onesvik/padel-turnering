@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { deletePlayer, savePlayer, usePlayer } from "../data/store";
+import { deletePlayer, savePlayer, usePlayer, usePlayers } from "../data/store";
 import { newId } from "../domain/tournament";
-import { isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
+import { departments, isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { Avatar, resizePhoto } from "../ui/people";
 
@@ -23,6 +23,8 @@ export function PlayerEdit() {
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const [hand, setHand] = useState<Hand>("");
+  const [department, setDepartment] = useState("");
+  const known = departments(usePlayers() ?? []);
   const [racketKind, setRacketKind] = useState<RacketKind>("");
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
@@ -37,6 +39,7 @@ export function PlayerEdit() {
     setNickname(existing.nickname ?? "");
     setEmail(existing.email ?? "");
     setHand(existing.hand ?? "");
+    setDepartment(existing.department ?? "");
     const r = existing.racket;
     setRacketKind(r === "rental" ? "rental" : r ? "own" : "");
     setBrand(r && r !== "rental" ? (r.brand ?? "") : "");
@@ -62,6 +65,7 @@ export function PlayerEdit() {
       nickname: nickname.trim() || undefined,
       email: email.trim() || undefined,
       hand: hand || undefined,
+      department: department.trim() || undefined,
       racket,
       photo,
     };
@@ -118,6 +122,20 @@ export function PlayerEdit() {
             placeholder="Optional"
             onChange={(e) => setEmail(e.target.value)}
           />
+          <TextInput
+            label="Department"
+            value={department}
+            placeholder="Optional"
+            list="departments"
+            autoComplete="off"
+            onChange={(e) => setDepartment(e.target.value)}
+          />
+          {/* Suggests the departments already in use, so everyone writes them the same way. */}
+          <datalist id="departments">
+            {known.map((d) => (
+              <option key={d.key} value={d.name} />
+            ))}
+          </datalist>
           <div>
             <FieldLabel>Plays</FieldLabel>
             <Segmented<Hand>

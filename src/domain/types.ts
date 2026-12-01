@@ -8,6 +8,8 @@ export interface Player {
   /** Resized JPEG as a data URL. */
   photo?: string;
   hand?: "left" | "right";
+  /** Free text, e.g. their department at work. Grouped ignoring case and spaces at the ends. */
+  department?: string;
   /** The racket they play with, or "rental" when they borrow one at the court. */
   racket?: Racket | "rental";
   /**
@@ -17,6 +19,19 @@ export interface Player {
    */
   leftOut?: { from: string; until?: string }[];
   createdAt: number;
+}
+
+/** Department key for filtering: "Sales " and "sales" are the same department. */
+export const departmentKey = (d: string | undefined) => d?.trim().toLowerCase() || undefined;
+
+/** Departments in use, sorted, each spelled the way it was first written. */
+export function departments(players: readonly Pick<Player, "department">[]): { key: string; name: string }[] {
+  const seen = new Map<string, string>();
+  for (const p of players) {
+    const key = departmentKey(p.department);
+    if (key && !seen.has(key)) seen.set(key, p.department!.trim());
+  }
+  return [...seen].map(([key, name]) => ({ key, name })).sort((x, y) => x.name.localeCompare(y.name));
 }
 
 /** True while the player is left out of Elo and stats. */
