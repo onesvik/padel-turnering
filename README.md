@@ -26,6 +26,20 @@ Med **TV-knappen** får du baner, klokke og tabell på storskjerm. Når turnerin
 
 Alle starter på 1000. Seier gir pluss, tap gir minus. Store seire og seire mot sterkere lag gir mer. Elo bestemmer aldri hvem som spiller mot hvem.
 
+Etter hver kamp regnes endringen slik:
+
+```
+endring   = 40 × (1 + margin) × (resultat − forventet)
+forventet = 1 / (1 + 10^((motstandere − lag) / 400))
+```
+
+- **40:** hvor mye én kamp kan flytte ratingen.
+- **margin:** hvor stor seieren var, fra 0 (helt jevnt) til 1 (vant alt). Den regnes som (vinnerens poeng − taperens poeng) / alle poengene i kampen, så 16–8 gir 0,33. En stor seier gir opptil dobbelt så mye som en knepen.
+- **resultat:** 1 for seier, 0,5 for uavgjort og 0 for tap.
+- **forventet:** sjansen for at laget ditt vinner, fra 0 til 1, ut fra ratingen før kampen. **lag** er snittet av deg og makkeren din, og **motstandere** er snittet av de to dere spiller mot. Tallet 400 bestemmer hvor mye forskjellen teller. Like lag har 0,5. Er dere 100 poeng bedre, er sjansen 0,64, og da gir seier mindre og tap mer.
+
+Makkeren din får samme endring som deg, og motstanderne får den samme med motsatt fortegn. To like lag og 16–8 gir altså ±27.
+
 Hvis du ikke vil være med, huker du av for **Leave out of Elo and stats** i spillerinnstillingene. Da er du ute fra og med den dagen.
 
 ## Klubb
