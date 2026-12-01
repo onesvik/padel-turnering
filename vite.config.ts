@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.svg", "apple-touch-icon-180x180.png"],
       manifest: {
-        name: "Padel Night",
-        short_name: "Padel",
+        name: "padELO",
+        short_name: "padELO",
         description: "Run padel tournaments: Americano, Mexicano, round robin and knockout.",
         theme_color: "#111315",
         background_color: "#111315",

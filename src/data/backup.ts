@@ -1,5 +1,6 @@
 import type { Tournament } from "../domain/types";
 import { db } from "./db";
+import { enqueue, enqueueMany } from "./sync";
 
 /**
  * Copies to the Mac running the app (see server/backups.ts). Only `pnpm start`/`pnpm dev`
@@ -62,6 +63,7 @@ export async function restoreBackup(entry: BackupEntry): Promise<string | undefi
   const data = (await res.json()) as { tournament?: Tournament; players?: never[]; groups?: never[]; templates?: never[] };
   if (data.tournament) {
     await db.tournaments.put(data.tournament);
+    await enqueue("tournaments", data.tournament.id);
     return data.tournament.id;
   }
   await db.transaction("rw", [db.players, db.groups, db.templates], async () => {
@@ -69,5 +71,11 @@ export async function restoreBackup(entry: BackupEntry): Promise<string | undefi
     await db.groups.bulkPut(data.groups ?? []);
     await db.templates.bulkPut(data.templates ?? []);
   });
+  const ids = (xs?: { id: string }[]) => (xs ?? []).map((x) => x.id);
+  await Promise.all([
+    enqueueMany("players", ids(data.players)),
+    enqueueMany("groups", ids(data.groups)),
+    enqueueMany("templates", ids(data.templates)),
+  ]);
   return undefined;
 }
