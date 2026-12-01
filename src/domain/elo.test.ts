@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { computeElo, eloChange, expectedScore, margin } from "./elo";
-import type { Match, Result, Tournament } from "./types";
+import { isLeftOut, type Match, ratedOn, type Result, setLeftOut, type Tournament } from "./types";
+
+describe("leaving the Elo system", () => {
+  it("is rated before leaving, not while out, and again after coming back", () => {
+    let p = { leftOut: setLeftOut(undefined, true, "2026-11-10") };
+    expect(isLeftOut(p)).toBe(true);
+    expect(ratedOn(p, "2026-11-09")).toBe(true);
+    expect(ratedOn(p, "2026-11-10")).toBe(false);
+    p = { leftOut: setLeftOut(p, false, "2026-12-01") };
+    expect(isLeftOut(p)).toBe(false);
+    expect(ratedOn(p, "2026-11-20")).toBe(false);
+    expect(ratedOn(p, "2026-12-01")).toBe(true);
+  });
+
+  it("drops a period that is undone the same day", () => {
+    const out = { leftOut: setLeftOut(undefined, true, "2026-12-01") };
+    expect(setLeftOut(out, false, "2026-12-01")).toEqual([]);
+  });
+
+  it("changes nothing when ticked the way it already is", () => {
+    expect(setLeftOut(undefined, false, "2026-12-01")).toBeUndefined();
+  });
+});
 
 const at = (a: number, b: number, extra: Partial<Result> = {}): Pick<Match, "result"> => ({ result: { a, b, ...extra } });
 
@@ -132,6 +154,38 @@ describe("computeElo", () => {
     const r = computeElo([tournament("t", "2026-12-01", [[["p1", "guest1"], ["p2", "p3"], 16, 8]])]);
     expect(r.has("guest1")).toBe(false);
     expect(r.get("p1")!.rating).toBeCloseTo(1026.67, 2);
+  });
+
+  it("doesn't count a match when a side has nobody rated", () => {
+    const r = computeElo([
+      tournament("t", "2026-12-01", [
+        [["p1", "p2"], ["guest1", "guest2"], 16, 8],
+        [["guest1", "guest2"], ["p1", "p2"], 16, 8],
+      ]),
+    ]);
+    expect(r.get("p1")).toBeUndefined();
+    expect(r.get("p2")).toBeUndefined();
+  });
+
+  it("doesn't count a match against a team that has left the system", () => {
+    const r = computeElo([tournament("t", "2026-12-01", [[["p1", "p2"], ["p3", "p4"], 16, 8]])], {
+      isRated: (id) => id !== "p3" && id !== "p4",
+    });
+    expect(r.size).toBe(0);
+  });
+
+  it("tracks the peak rating", () => {
+    const r = computeElo([
+      tournament("t", "2026-12-01", [
+        [["p1", "p2"], ["p3", "p4"], 24, 0],
+        [["p3", "p4"], ["p1", "p2"], 24, 0],
+      ]),
+    ]);
+    const p1 = r.get("p1")!;
+    expect(p1.peak).toBeCloseTo(1040, 6);
+    expect(p1.rating).toBeLessThan(p1.peak);
+    // p3 lost first, then won as the underdog: their peak is where they ended.
+    expect(r.get("p3")!.peak).toBe(r.get("p3")!.rating);
   });
 
   it("freezes an opted-out player from that date without touching earlier matches", () => {

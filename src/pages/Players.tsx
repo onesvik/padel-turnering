@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useGroups, usePlayers, useTournaments } from "../data/store";
 import { playerStats, winRate } from "../domain/stats";
+import { isLeftOut } from "../domain/types";
 import { Empty, Icon, PageHeader, pct, plural, Section, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
@@ -59,6 +60,7 @@ export function Players() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {shown.map((p, i) => {
           const s = playerStats(p.id, tournaments);
+          const out = isLeftOut(p);
           return (
             <Link
               key={p.id}
@@ -69,16 +71,20 @@ export function Players() {
               <Avatar name={p.name} photo={p.photo} size={72} />
               <div className="mt-2 w-full truncate font-semibold">{p.name}</div>
               {p.nickname && <div className="w-full truncate text-xs text-mute">“{p.nickname}”</div>}
-              <div className="mt-2 flex gap-3 text-xs text-mute tabular">
-                <span>
-                  <span className="font-semibold text-ink">{s.matches}</span> played
-                </span>
-                {s.matches > 0 && (
+              {out ? (
+                <div className="mt-2 text-xs text-mute">No stats</div>
+              ) : (
+                <div className="mt-2 flex gap-3 text-xs text-mute tabular">
                   <span>
-                    <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
+                    <span className="font-semibold text-ink">{s.matches}</span> played
                   </span>
-                )}
-              </div>
+                  {s.matches > 0 && (
+                    <span>
+                      <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
+                    </span>
+                  )}
+                </div>
+              )}
             </Link>
           );
         })}

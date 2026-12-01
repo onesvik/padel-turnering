@@ -2,21 +2,24 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { headToHead, playerStats, winRate } from "../domain/stats";
-import type { Id } from "../domain/types";
+import { type Id, isLeftOut } from "../domain/types";
 import { Card, Empty, PageHeader, pct, plural, Section, Segmented } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
 type Sort = "rate" | "matches" | "titles" | "avg";
 
 export function Stats() {
-  const players = usePlayers() ?? [];
+  const everyone = usePlayers() ?? [];
+  // Players who left the stats are out of the leaderboard, head-to-head and everyone else's numbers.
+  const hidden = new Set(everyone.filter(isLeftOut).map((p) => p.id));
+  const players = everyone.filter((p) => !hidden.has(p.id));
   const tournaments = useTournaments() ?? [];
   const [sort, setSort] = useState<Sort>("rate");
   const [a, setA] = useState<Id>("");
   const [b, setB] = useState<Id>("");
 
   const rows = players
-    .map((p) => ({ p, s: playerStats(p.id, tournaments) }))
+    .map((p) => ({ p, s: playerStats(p.id, tournaments, hidden) }))
     .filter((r) => r.s.matches > 0)
     .map((r) => ({ ...r, rate: winRate(r.s), avg: r.s.pointsFor / r.s.matches }));
   // Win rate is noisy for a handful of matches; those players go below the rest.

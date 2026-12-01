@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { usePlayer, usePlayers, useTournaments } from "../data/store";
 import { computeElo, eloStart } from "../domain/elo";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
-import { racketLabel } from "../domain/types";
+import { isLeftOut, racketLabel, ratedOn } from "../domain/types";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -13,13 +13,20 @@ export function PlayerProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const player = usePlayer(id);
-  const players = usePlayers() ?? [];
+  const saved = usePlayers();
+  const players = saved ?? [];
   const tournaments = useTournaments();
-  const ratings = useMemo(() => (tournaments ? computeElo(tournaments) : undefined), [tournaments]);
+  const ratings = useMemo(() => {
+    if (!tournaments) return undefined;
+    const byId = new Map((saved ?? []).map((p) => [p.id, p]));
+    return computeElo(tournaments, { isRated: (pid, date) => ratedOn(byId.get(pid), date) });
+  }, [tournaments, saved]);
   if (player === undefined || !tournaments || !ratings) return null;
   if (!player) return <PageHeader back title="Not found" />;
 
-  const s = playerStats(player.id, tournaments);
+  const out = isLeftOut(player);
+  const hidden = new Set(players.filter(isLeftOut).map((p) => p.id));
+  const s = playerStats(player.id, tournaments, hidden);
   const best = standout(s.partners, "best");
   const nemesis = standout(s.opponents, "worst");
   const photoOf = (key: string) => players.find((p) => p.id === key)?.photo;
@@ -27,6 +34,7 @@ export function PlayerProfile() {
 
   const elo = ratings.get(player.id);
   const rated = players
+    .filter((p) => !hidden.has(p.id))
     .map((p) => ratings.get(p.id))
     .filter((r) => r && r.matches > 0)
     .sort((x, y) => y!.rating - x!.rating);
@@ -61,7 +69,7 @@ export function PlayerProfile() {
 
   return (
     <>
-      <PageHeader back title="" actions={<IconButton icon="edit" label="Edit player" onClick={() => navigate(`/players/${player.id}/edit`)} />} />
+      <PageHeader back title="" actions={<IconButton icon="settings" label="Player settings"onClick={() => navigate(`/players/${player.id}/edit`)} />} />
 
       <div className="-mt-4 mb-7 flex items-center gap-5 animate-rise">
         <Avatar name={player.name} photo={player.photo} size={104} />
@@ -80,121 +88,130 @@ export function PlayerProfile() {
         </div>
       </div>
 
-      <Card className="mb-2 px-4 py-6 text-center">
-        <div className="text-[10px] font-bold tracking-widest text-mute uppercase">Elo</div>
-        <div className="mt-1 font-display text-7xl leading-none font-extrabold text-accent tabular">
-          {Math.round(elo?.rating ?? eloStart)}
-        </div>
-        <div className="mt-2 text-sm text-mute tabular">
-          {rank
-            ? [
-                `#${rank} of ${rated.length} in the club`,
-                lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Starting rating · moves after the first match"}
-        </div>
-      </Card>
-
-      {s.matches === 0 ? (
-        <Empty icon="chart" title="No matches yet">
-          Stats show up here once {player.name} has played in a tournament.
+      {out ? (
+        <Empty icon="chart" title="Left out of Elo and stats">
+          {player.name} chose not to be part of Elo or stats. Past matches stay as they were for everyone else.
         </Empty>
       ) : (
         <>
-          <div className="mb-7 grid grid-cols-3 gap-2">
-            <Card className="px-2 py-3 text-center">
-              <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
-              <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Sessions</div>
-            </Card>
-            <Card className="px-2 py-3 text-center">
-              <div className="font-display text-3xl leading-none font-extrabold tabular">{pct(winRate(s))}</div>
-              <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Win rate</div>
-            </Card>
-            <Card className="flex flex-col items-center px-2 py-3 text-center">
-              {best ? (
-                <>
-                  <Avatar name={best.name} photo={photoOf(best.key)} size={30} />
-                  <div className="mt-1 w-full truncate text-sm leading-tight font-semibold">{best.name}</div>
-                  <div className="text-xs text-mute tabular">{pct(winRate(best))}</div>
-                </>
-              ) : (
-                <div className="font-display text-3xl leading-none font-extrabold">–</div>
+          <Card className="mb-2 px-4 py-6 text-center">
+            <div className="text-[10px] font-bold tracking-widest text-mute uppercase">Elo</div>
+            <div className="mt-1 font-display text-7xl leading-none font-extrabold text-accent tabular">
+              {Math.round(elo?.rating ?? eloStart)}
+            </div>
+            <div className="mt-2 text-sm text-mute tabular">
+              {rank
+                ? [
+                    `#${rank} of ${rated.length} in the club`,
+                    `peak ${Math.round(elo!.peak)}`,
+                    lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Starting rating · moves after the first match"}
+            </div>
+          </Card>
+
+          {s.matches === 0 ? (
+            <Empty icon="chart" title="No matches yet">
+              Stats show up here once {player.name} has played in a tournament.
+            </Empty>
+          ) : (
+            <>
+              <div className="mb-7 grid grid-cols-3 gap-2">
+                <Card className="px-2 py-3 text-center">
+                  <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
+                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Sessions</div>
+                </Card>
+                <Card className="px-2 py-3 text-center">
+                  <div className="font-display text-3xl leading-none font-extrabold tabular">{pct(winRate(s))}</div>
+                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Win rate</div>
+                </Card>
+                <Card className="flex flex-col items-center px-2 py-3 text-center">
+                  {best ? (
+                    <>
+                      <Avatar name={best.name} photo={photoOf(best.key)} size={30} />
+                      <div className="mt-1 w-full truncate text-sm leading-tight font-semibold">{best.name}</div>
+                      <div className="text-xs text-mute tabular">{pct(winRate(best))}</div>
+                    </>
+                  ) : (
+                    <div className="font-display text-3xl leading-none font-extrabold">–</div>
+                  )}
+                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Best partner</div>
+                </Card>
+              </div>
+
+              <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
+                <div className="flex gap-1.5">
+                  {recent.map((o, i) => (
+                    <span
+                      key={i}
+                      title={o}
+                      className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
+                        o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-ink/15 text-ink" : "text-mute ring-1 ring-line"
+                      }`}
+                    >
+                      {o === "won" ? "W" : o === "lost" ? "L" : "D"}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 text-sm text-mute tabular">
+                  {s.won} won · {s.drawn > 0 ? `${s.drawn} drawn · ` : ""}
+                  {s.lost} lost · {(s.pointsFor / s.matches).toFixed(1)} points per match
+                </p>
+              </Section>
+
+              {s.history.length > 1 && (
+                <Section title="Trend">
+                  <WinTrend history={s.history} />
+                </Section>
               )}
-              <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Best partner</div>
-            </Card>
-          </div>
 
-          <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
-            <div className="flex gap-1.5">
-              {recent.map((o, i) => (
-                <span
-                  key={i}
-                  title={o}
-                  className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
-                    o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-ink/15 text-ink" : "text-mute ring-1 ring-line"
-                  }`}
-                >
-                  {o === "won" ? "W" : o === "lost" ? "L" : "D"}
-                </span>
-              ))}
-            </div>
-            <p className="mt-2 text-sm text-mute tabular">
-              {s.won} won · {s.drawn > 0 ? `${s.drawn} drawn · ` : ""}
-              {s.lost} lost · {(s.pointsFor / s.matches).toFixed(1)} points per match
-            </p>
-          </Section>
-
-          {s.history.length > 1 && (
-            <Section title="Trend">
-              <WinTrend history={s.history} />
-            </Section>
-          )}
-
-          {nemesis && (
-            <div className="mb-7">
-              <Card className="p-3.5">
-                <div className="text-[10px] font-bold tracking-widest text-ink uppercase">Toughest opponent</div>
-                <div className="mt-2 flex items-center gap-2">
-                  <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
-                  <span className="truncate font-semibold">{nemesis.name}</span>
+              {nemesis && (
+                <div className="mb-7">
+                  <Card className="p-3.5">
+                    <div className="text-[10px] font-bold tracking-widest text-ink uppercase">Toughest opponent</div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
+                      <span className="truncate font-semibold">{nemesis.name}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-mute">
+                      {pct(winRate(nemesis))} won in {plural(nemesis.matches, "match", "matches")}
+                    </div>
+                  </Card>
                 </div>
-                <div className="mt-1 text-xs text-mute">
-                  {pct(winRate(nemesis))} won in {plural(nemesis.matches, "match", "matches")}
+              )}
+
+              {s.partners.length > 0 && (
+                <Section title="Partners" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                  <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
+                </Section>
+              )}
+
+              {s.opponents.length > 0 && (
+                <Section title="Opponents" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                  <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
+                </Section>
+              )}
+
+              <Section title="Tournaments">
+                <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+                  {[...s.history].reverse().map((h) => (
+                    <Link key={h.tournamentId} to={`/t/${h.tournamentId}`} className="flex items-center gap-3 py-2.5">
+                      <span className="w-10 text-center font-display text-2xl font-extrabold text-accent tabular">{h.rank ? `#${h.rank}` : "–"}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{h.name}</span>
+                        <span className="block text-xs text-mute">{formatDate(h.date)}</span>
+                      </span>
+                      <span className="text-sm text-mute tabular">
+                        {h.won}/{h.matches} won
+                      </span>
+                    </Link>
+                  ))}
                 </div>
-              </Card>
-            </div>
+              </Section>
+            </>
           )}
-
-          {s.partners.length > 0 && (
-            <Section title="Partners" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
-              <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
-            </Section>
-          )}
-
-          {s.opponents.length > 0 && (
-            <Section title="Opponents" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
-              <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
-            </Section>
-          )}
-
-          <Section title="Tournaments">
-            <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
-              {[...s.history].reverse().map((h) => (
-                <Link key={h.tournamentId} to={`/t/${h.tournamentId}`} className="flex items-center gap-3 py-2.5">
-                  <span className="w-10 text-center font-display text-2xl font-extrabold text-accent tabular">{h.rank ? `#${h.rank}` : "–"}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{h.name}</span>
-                    <span className="block text-xs text-mute">{formatDate(h.date)}</span>
-                  </span>
-                  <span className="text-sm text-mute tabular">
-                    {h.won}/{h.matches} won
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </Section>
         </>
       )}
     </>
