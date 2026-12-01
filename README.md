@@ -53,8 +53,10 @@ One Cloudflare Worker (`padelo`) serves the app and `/api/sync`; the data is in 
 1. **D1:** Storage & Databases → D1 → Create, name `cap-padel`, location Western Europe. Copy the database ID into `database_id` in `wrangler.jsonc`.
 2. **Table:** open the database's Console, paste `schema.sql` and run it.
 3. **Worker:** Workers & Pages → Create → Import a repository → `onesvik/padelo`. Build command `pnpm build`, deploy command `npx wrangler deploy`. The Worker name must match `name` in `wrangler.jsonc` (`padelo`).
-4. **Club code:** in the Worker, Settings → Variables and Secrets → add a **Secret** `CLUB_CODE`. Never put it in git.
+4. **Club codes:** in the Worker, Settings → Variables and Secrets → add one **Secret** per club, named `CLUB_CODE_<CLUB>` (for example `CLUB_CODE_CAP`, `CLUB_CODE_GUTTA`). The code decides the club, and each club only sees its own data. Adding a club is adding a secret. Never put codes in git.
 5. In the app: Settings → Club sync → enter the code.
+
+A device belongs to one club at a time. Entering another club's code swaps this device's data for that club's (after a confirm); the old club keeps its copy on the server.
 
 The D1 binding lives in `wrangler.jsonc`, not the dashboard; a deploy overwrites bindings added by hand. D1 Time Travel can restore the database to any point in the last 30 days (7 on the free plan).
 

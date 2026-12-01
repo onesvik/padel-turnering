@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { type SyncState, useSyncState } from "../data/sync";
+import { clubName, type SyncState, useSyncState } from "../data/sync";
 
 const time = (at?: number) => (at ? new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : undefined);
 
@@ -10,7 +10,7 @@ export function syncLabel(s: SyncState) {
     case "syncing":
       return "Syncing...";
     case "ok":
-      return `Connected to club · last synced ${time(s.at)}`;
+      return `Connected to ${s.club ? clubName(s.club) : "club"} · last synced ${time(s.at)}`;
     case "offline":
       return s.at ? `Offline · last synced ${time(s.at)}` : "Offline";
     case "error":
