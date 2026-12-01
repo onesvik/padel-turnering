@@ -70,7 +70,14 @@ export function PlayerProfile() {
       <div className="-mt-2 mb-7 flex items-center gap-5 animate-rise">
         <Avatar name={player.name} photo={player.photo} size={104} />
         <div className="min-w-0">
-          <h1 className="font-display text-5xl leading-[0.9] font-extrabold break-words uppercase">{player.name}</h1>
+          {/* Long names wrap to three lines; a size smaller keeps them within the photo's height, so they don't push up into the header. */}
+          <h1
+            className={`font-display leading-[0.9] font-extrabold break-words uppercase ${
+              player.name.trim().split(/s+/).length >= 3 || player.name.length > 16 ? "text-4xl" : "text-5xl"
+            }`}
+          >
+            {player.name}
+          </h1>
           {player.nickname && <div className="mt-1.5 text-sm text-mute">“{player.nickname}”</div>}
         </div>
       </div>
