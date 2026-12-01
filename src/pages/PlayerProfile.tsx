@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from "react-router";
 import { usePlayer, usePlayers, useTournaments } from "../data/store";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
+import { racketLabel } from "../domain/types";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -56,6 +57,7 @@ export function PlayerProfile() {
             {[player.nickname && `“${player.nickname}”`, player.hand && `${player.hand}-handed`].filter(Boolean).join(" · ") ||
               `Since ${new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}`}
           </div>
+          {racketLabel(player.racket) && <div className="mt-1 text-sm text-mute">{racketLabel(player.racket)}</div>}
           {player.email && (
             <a href={`mailto:${player.email}`} className="mt-1 block truncate text-sm text-accent">
               {player.email}
