@@ -116,6 +116,7 @@ pnpm dev        # local dev server
 pnpm test       # domain tests (scheduling, standings, stats)
 pnpm typecheck
 pnpm build      # production build + service worker
+pnpm icons      # redraw the app icons in public/ (scripts/icons.mjs, needs Playwright's Chromium)
 ```
 
 ## Layout
