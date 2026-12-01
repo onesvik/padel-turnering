@@ -77,18 +77,21 @@ export function CourtLogo({ className = "" }: { className?: string }) {
           <rect x="3" y="97" width="37" height="2.8" />
           <rect x="160" y="97" width="37" height="2.8" />
         </g>
-        {/* Floodlights in the four corners, just inside the rounding, throwing light onto the court. */}
-        {[
-          [5, 5],
-          [195, 5],
-          [5, 95],
-          [195, 95],
-        ].map(([x, y]) => (
-          <g key={`${x}-${y}`}>
-            <ellipse cx={x} cy={y} rx="34" ry="28" fill={`url(#${id}-flood)`} />
-            <circle cx={x} cy={y} r="2" fill="#ffffff" />
-          </g>
-        ))}
+        {/* Floodlights in the four corners, just inside the rounding, throwing light onto the court.
+            Only in dark mode: the light theme sets --floodlights to 0. */}
+        <g style={{ opacity: "var(--floodlights, 1)" }}>
+          {[
+            [5, 5],
+            [195, 5],
+            [5, 95],
+            [195, 95],
+          ].map(([x, y]) => (
+            <g key={`${x}-${y}`}>
+              <ellipse cx={x} cy={y} rx="34" ry="28" fill={`url(#${id}-flood)`} />
+              <circle cx={x} cy={y} r="2" fill="#ffffff" />
+            </g>
+          ))}
+        </g>
       </svg>
       <div className="absolute inset-0 grid place-items-center text-[clamp(2.5rem,16vw,4.5rem)]">
         <Wordmark />
