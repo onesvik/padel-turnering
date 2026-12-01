@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { checkCode, clubName, connect, skipClub, type SyncState, useSyncState } from "../data/sync";
 import { Button, TextInput } from "./kit";
+import { Logo } from "./logo";
 
 /** Code entry shared by the club screen and Settings: checks the code, confirms a club switch, connects. */
 export function useJoinClub(onJoined?: () => void) {
@@ -68,9 +69,8 @@ export function ClubGate() {
   return (
     <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
       <div className="w-full animate-rise">
-        <h1 className="mb-6 font-display text-7xl leading-none font-extrabold uppercase">
-          <span className="text-court">Pad</span>
-          <span className="text-ball">elo</span>
+        <h1 className="mb-8 text-center">
+          <Logo className="text-7xl" />
         </h1>
         <ClubCodeForm join={join} />
         <button type="button" className="mt-8 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={() => void skipClub()}>
