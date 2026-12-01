@@ -6,6 +6,7 @@ import { champion, teamName } from "../domain/tournament";
 import { isTeamFormat, type Tournament } from "../domain/types";
 import { formatDate, formats } from "../ui/formats";
 import { Empty, Icon, IconButton, PageHeader, Section } from "../ui/kit";
+import { BallLines } from "../ui/logo";
 
 function leader(t: Tournament): string | undefined {
   if (t.format === "groups") {
@@ -47,10 +48,7 @@ export function Tournaments() {
         <span className="grid size-12 place-items-center rounded-full bg-ball-ink text-ball transition group-hover:rotate-90">
           <Icon name="plus" className="size-6" />
         </span>
-        <svg className="pointer-events-none absolute -right-6 -bottom-10 size-40 opacity-15" viewBox="0 0 100 100" aria-hidden>
-          <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="5" />
-          <path d="M12 30c20 8 28 22 28 44M88 70C68 62 60 48 60 26" fill="none" stroke="currentColor" strokeWidth="5" />
-        </svg>
+        <BallLines className="pointer-events-none absolute -right-6 -bottom-10 size-40 opacity-15" strokeWidth={1.2} />
       </Link>
 
       {tournaments && tournaments.length === 0 && (
