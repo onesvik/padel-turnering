@@ -1,39 +1,50 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
+import { eloStart } from "../domain/elo";
 import { headToHead, playerStats, winRate } from "../domain/stats";
 import { type Id, isLeftOut } from "../domain/types";
+import { useRatings } from "../ui/elo";
 import { Card, Empty, PageHeader, pct, plural, Section, Segmented } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
-type Sort = "rate" | "matches" | "titles" | "avg";
+type Sort = "elo" | "rate" | "sessions" | "share";
 
 export function Stats() {
-  const everyone = usePlayers() ?? [];
+  const saved = usePlayers();
+  const loaded = useTournaments();
+  const ratings = useRatings(saved, loaded);
+  const everyone = saved ?? [];
   // Players who left the stats are out of the leaderboard, head-to-head and everyone else's numbers.
   const hidden = new Set(everyone.filter(isLeftOut).map((p) => p.id));
   const players = everyone.filter((p) => !hidden.has(p.id));
-  const tournaments = useTournaments() ?? [];
-  const [sort, setSort] = useState<Sort>("rate");
+  const tournaments = loaded ?? [];
+  const [sort, setSort] = useState<Sort>("elo");
   const [a, setA] = useState<Id>("");
   const [b, setB] = useState<Id>("");
 
   const rows = players
     .map((p) => ({ p, s: playerStats(p.id, tournaments, hidden) }))
     .filter((r) => r.s.matches > 0)
-    .map((r) => ({ ...r, rate: winRate(r.s), avg: r.s.pointsFor / r.s.matches }));
-  // Win rate is noisy for a handful of matches; those players go below the rest.
+    .map((r) => ({
+      ...r,
+      elo: ratings?.get(r.p.id)?.rating ?? eloStart,
+      rate: winRate(r.s),
+      // Share of the points (or games) played that they won: the same scale for 24 points, 4 games or sets.
+      share: r.s.pointsFor / (r.s.pointsFor + r.s.pointsAgainst || 1),
+    }));
+  // Percentages are noisy for a handful of matches; those players go below the rest.
   const minMatches = 5;
   const value = (r: (typeof rows)[number]) =>
-    sort === "rate" ? r.rate : sort === "matches" ? r.s.matches : sort === "titles" ? r.s.titles : r.avg;
+    sort === "elo" ? r.elo : sort === "rate" ? r.rate : sort === "sessions" ? r.s.tournaments : r.share;
+  const ranked = sort === "rate" || sort === "share";
   rows.sort(
     (x, y) =>
-      (sort === "rate" || sort === "avg" ? Number(y.s.matches >= minMatches) - Number(x.s.matches >= minMatches) : 0) ||
+      (ranked ? Number(y.s.matches >= minMatches) - Number(x.s.matches >= minMatches) : 0) ||
       value(y) - value(x) ||
       y.s.matches - x.s.matches,
   );
 
-  const ranked = sort === "rate" || sort === "avg";
   const fadeFew = ranked && rows.some((r) => r.s.matches >= minMatches);
   const h = a && b && a !== b ? headToHead(a, b, tournaments) : undefined;
   const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? "";
@@ -53,10 +64,10 @@ export function Stats() {
                 value={sort}
                 onChange={setSort}
                 options={[
+                  { value: "elo", label: "Elo" },
                   { value: "rate", label: "Win %" },
-                  { value: "avg", label: "Pts/match" },
-                  { value: "matches", label: "Matches" },
-                  { value: "titles", label: "Titles" },
+                  { value: "sessions", label: "Sessions" },
+                  { value: "share", label: "Points %" },
                 ]}
               />
             </div>
@@ -73,7 +84,7 @@ export function Stats() {
                     </span>
                   </span>
                   <span className="font-display text-2xl font-extrabold text-accent tabular">
-                    {sort === "rate" ? pct(r.rate) : sort === "avg" ? r.avg.toFixed(1) : value(r)}
+                    {sort === "elo" ? Math.round(r.elo) : sort === "rate" ? pct(r.rate) : sort === "share" ? pct(r.share) : r.s.tournaments}
                   </span>
                 </Link>
               ))}
