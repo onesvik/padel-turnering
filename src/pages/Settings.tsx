@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
 import type { SyncKind } from "../data/db";
 import { exportBackup, importBackup, restoreTrashed, saveDepartmentList, useDepartmentList, useTrash } from "../data/store";
-import { disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
+import { changeCode, disconnect, getClubCode, syncNow, useIsAdmin, useSyncState } from "../data/sync";
 import { Button, Card, IconButton, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
 import { ClubCodeForm, SyncDot, syncLabel, useJoinClub } from "../ui/sync";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
@@ -193,14 +193,8 @@ function RecentlyDeleted() {
 /** The club's department list. Players pick from it, so the Players and Stats filters group everyone right. */
 function Departments() {
   const list = useDepartmentList();
-  const [name, setName] = useState("");
-  if (!list) return null;
-  const taken = list.some((d) => d.toLowerCase() === name.trim().toLowerCase());
-  const add = () => {
-    if (!name.trim() || taken) return;
-    void saveDepartmentList([...list, name]);
-    setName("");
-  };
+  const admin = useIsAdmin();
+  if (!list || admin === undefined || (!admin && list.length === 0)) return null;
 
   return (
     <Section title="Departments">
@@ -212,27 +206,41 @@ function Departments() {
       {list.length > 0 && (
         <div className="mb-3 divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
           {list.map((d) => (
-            <div key={d} className="flex items-center gap-3 py-1.5">
+            <div key={d} className="flex min-h-13 items-center gap-3 py-1.5">
               <span className="min-w-0 flex-1 truncate font-semibold">{d}</span>
-              <IconButton
-                icon="trash"
-                label={`Remove ${d}`}
-                className="text-mute"
-                onClick={() => {
-                  if (confirm(`Remove ${d} from the list? Players already in it keep it, but nobody new can pick it.`)) {
-                    void saveDepartmentList(list.filter((x) => x !== d));
-                  }
-                }}
-              />
+              {admin && (
+                <IconButton
+                  icon="trash"
+                  label={`Remove ${d}`}
+                  className="text-mute"
+                  onClick={() => {
+                    if (confirm(`Remove ${d} from the list? Players already in it keep it, but nobody new can pick it.`)) {
+                      void saveDepartmentList(list.filter((x) => x !== d));
+                    }
+                  }}
+                />
+              )}
             </div>
           ))}
         </div>
       )}
+      {admin ? <AddDepartment list={list} /> : <p className="text-xs text-mute">Only an admin can change the list.</p>}
+    </Section>
+  );
+}
+
+function AddDepartment({ list }: { list: string[] }) {
+  const [name, setName] = useState("");
+  const taken = list.some((d) => d.toLowerCase() === name.trim().toLowerCase());
+  return (
+    <>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          add();
+          if (!name.trim() || taken) return;
+          void saveDepartmentList([...list, name]);
+          setName("");
         }}
       >
         <TextInput placeholder="New department" aria-label="New department" value={name} onChange={(e) => setName(e.target.value)} />
@@ -242,7 +250,42 @@ function Departments() {
       </form>
       {taken && <p className="mt-2 text-sm text-mute">Already on the list.</p>}
       <p className="mt-2 text-xs text-mute">Shared with every device in the club.</p>
-    </Section>
+    </>
+  );
+}
+
+function AdminCodeForm() {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const submit = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (!(await changeCode(code))) setError("That's the club code, not the admin code.");
+      else setCode("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't check the code");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <TextInput type="password" autoComplete="off" placeholder="Admin code" aria-label="Admin code" value={code} onChange={(e) => setCode(e.target.value)} />
+        <Button type="submit" disabled={busy || !code.trim()}>
+          {busy ? "Checking…" : "Use"}
+        </Button>
+      </form>
+      {error && <p className="mt-2 text-loss">{error}</p>}
+    </>
   );
 }
 
@@ -254,6 +297,7 @@ function ClubSync() {
   }, [sync.status]);
 
   const join = useJoinClub(() => setConnected(true));
+  const admin = useIsAdmin();
 
   if (connected === undefined) return null;
 
@@ -270,6 +314,12 @@ function ClubSync() {
             club has its own code and only sees its own data. If two devices change the same tournament, the last save
             wins, so let one device keep score.
           </p>
+          <p className="mt-2 text-mute">
+            {admin
+              ? "Admin on this device: can also reopen, edit and delete finished tournaments, delete players, and change the department list."
+              : "Member: finished tournaments are locked, and deleting players and changing the department list is up to an admin."}
+          </p>
+          {!admin && <AdminCodeForm />}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button onClick={() => void syncNow()}>Sync now</Button>
             <Button

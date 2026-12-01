@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { deletePlayer, savePlayer, useDepartmentList, usePlayer, usePlayers } from "../data/store";
+import { useIsAdmin } from "../data/sync";
 import { newId } from "../domain/tournament";
 import { departmentKey, departments, isLeftOut, type Player, type RacketShape, setLeftOut } from "../domain/types";
 import { Button, Icon, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
@@ -18,6 +19,7 @@ export function PlayerEdit() {
   const { id } = useParams();
   const existing = usePlayer(id);
   const navigate = useNavigate();
+  const admin = useIsAdmin();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
@@ -234,7 +236,7 @@ export function PlayerEdit() {
       <Button variant="primary" className="w-full py-4 text-base" disabled={!name.trim()} onClick={() => void save()}>
         Save player
       </Button>
-      {existing && (
+      {existing && admin && (
         <Button
           variant="danger"
           icon="trash"

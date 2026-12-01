@@ -14,5 +14,6 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["."]
+  "include": ["."],
+  "exclude": ["*.test.ts"]
 }
