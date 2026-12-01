@@ -1,7 +1,10 @@
 /**
  * Club sync: POST /api/sync with the club code in X-Club-Code. The body carries the
  * changes this device hasn't sent yet and the last seq it has seen; the answer is every
- * change since then. Last save wins.
+ * change in that club since then. Last save wins.
+ *
+ * Each club is a Secret named CLUB_CODE_<CLUB> (CLUB_CODE_CAP, CLUB_CODE_GUTTA, ...). The code
+ * decides the club, and a club only ever sees its own rows. Add a club = add a secret.
  */
 // Just the parts of the Workers runtime used here, so no extra type package is needed.
 interface D1Statement {
@@ -19,8 +22,11 @@ interface Fetcher {
 interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-  CLUB_CODE: string;
+  /** CLUB_CODE_<CLUB> secrets. */
+  [key: string]: unknown;
 }
+
+const codePrefix = "CLUB_CODE_";
 
 const kinds = ["players", "tournaments", "groups", "templates"];
 const maxChanges = 200;
@@ -47,10 +53,24 @@ async function sameCode(a: string, b: string) {
   return diff === 0;
 }
 
+/** The club whose code this is, e.g. "cap" for CLUB_CODE_CAP. Checks every club, so timing says nothing. */
+async function clubFor(code: string, env: Env) {
+  let club: string | undefined;
+  for (const [key, value] of Object.entries(env)) {
+    const name = key.slice(codePrefix.length);
+    if (!key.startsWith(codePrefix) || !/^[A-Z0-9_]+$/.test(name) || typeof value !== "string" || !value) continue;
+    if ((await sameCode(code, value)) && !club) club = name.toLowerCase();
+  }
+  return club;
+}
+
 async function sync(request: Request, env: Env) {
-  if (!env.CLUB_CODE) return json({ error: "Club code is not set on the server" }, 500);
+  if (!Object.keys(env).some((k) => k.startsWith(codePrefix))) {
+    return json({ error: "No club codes are set on the server" }, 500);
+  }
   const code = request.headers.get("X-Club-Code") ?? "";
-  if (!(await sameCode(code, env.CLUB_CODE))) return json({ error: "Wrong club code" }, 401);
+  const club = code ? await clubFor(code, env) : undefined;
+  if (!club) return json({ error: "Wrong club code" }, 401);
 
   const text = await request.text();
   if (text.length > maxBytes) return json({ error: "Too much data in one request" }, 413);
@@ -69,20 +89,21 @@ async function sync(request: Request, env: Env) {
 
   if (changes.length > 0) {
     const upsert = env.DB.prepare(
-      `INSERT INTO records (kind, id, data, deleted, seq)
-       VALUES (?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
-       ON CONFLICT (kind, id) DO UPDATE SET data = ?3, deleted = ?4, seq = excluded.seq`,
+      `INSERT INTO club_records (club, kind, id, data, deleted, seq)
+       VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM club_records))
+       ON CONFLICT (club, kind, id) DO UPDATE SET data = ?4, deleted = ?5, seq = excluded.seq`,
     );
-    await env.DB.batch(changes.map((c) => upsert.bind(c.kind, c.id, c.data, c.data === null ? 1 : 0)));
+    await env.DB.batch(changes.map((c) => upsert.bind(club, c.kind, c.id, c.data, c.data === null ? 1 : 0)));
   }
 
   const { results } = await env.DB.prepare(
-    "SELECT kind, id, data, deleted, seq FROM records WHERE seq > ?1 ORDER BY seq LIMIT 500",
+    "SELECT kind, id, data, deleted, seq FROM club_records WHERE club = ?1 AND seq > ?2 ORDER BY seq LIMIT 500",
   )
-    .bind(since)
+    .bind(club, since)
     .all<{ kind: string; id: string; data: string | null; deleted: number; seq: number }>();
   const last = results.at(-1);
   return json({
+    club,
     cursor: last ? last.seq : since,
     more: results.length === 500,
     changes: results.map((r) => ({ kind: r.kind, id: r.id, data: r.deleted ? null : r.data })),
