@@ -10,7 +10,7 @@ export function Logo({ className = "" }: { className?: string }) {
           display font, so its top meets the top of the L. The ring's outer edge touches the viewBox. */}
       <span className="ml-[0.06em] inline-flex items-baseline rounded-[0.14em] bg-ball px-[0.1em] text-ball-ink">
         El
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-[0.08em] h-[0.8em] w-[0.8em]" fill="none" stroke="currentColor">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-[0.03em] h-[0.8em] w-[0.8em]" fill="none" stroke="currentColor">
           <circle cx="12" cy="12" r="10.3" strokeWidth="3.4" />
           <path d="M4.2 7.2c3.4 1.6 5 4.4 5 8.4M19.8 16.8c-3.4-1.6-5-4.4-5-8.4" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
