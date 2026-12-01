@@ -5,6 +5,9 @@
  *
  * Each club is a Secret named CLUB_CODE_<CLUB> (CLUB_CODE_CAP, CLUB_CODE_GUTTA, ...). The code
  * decides the club, and a club only ever sees its own rows. Add a club = add a secret.
+ *
+ * A delete keeps the record's last data (deleted = 1), so nothing a device deletes is lost
+ * for good: it can be put back from D1 even when no device still has it.
  */
 // Just the parts of the Workers runtime used here, so no extra type package is needed.
 interface D1Statement {
@@ -91,22 +94,22 @@ async function sync(request: Request, env: Env) {
     const upsert = env.DB.prepare(
       `INSERT INTO club_records (club, kind, id, data, deleted, seq)
        VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM club_records))
-       ON CONFLICT (club, kind, id) DO UPDATE SET data = ?4, deleted = ?5, seq = excluded.seq`,
+       ON CONFLICT (club, kind, id) DO UPDATE SET data = COALESCE(?4, data), deleted = ?5, seq = excluded.seq`,
     );
     await env.DB.batch(changes.map((c) => upsert.bind(club, c.kind, c.id, c.data, c.data === null ? 1 : 0)));
   }
 
   const { results } = await env.DB.prepare(
-    "SELECT kind, id, data, deleted, seq FROM club_records WHERE club = ?1 AND seq > ?2 ORDER BY seq LIMIT 500",
+    "SELECT kind, id, CASE WHEN deleted THEN NULL ELSE data END AS data, seq FROM club_records WHERE club = ?1 AND seq > ?2 ORDER BY seq LIMIT 500",
   )
     .bind(club, since)
-    .all<{ kind: string; id: string; data: string | null; deleted: number; seq: number }>();
+    .all<{ kind: string; id: string; data: string | null; seq: number }>();
   const last = results.at(-1);
   return json({
     club,
     cursor: last ? last.seq : since,
     more: results.length === 500,
-    changes: results.map((r) => ({ kind: r.kind, id: r.id, data: r.deleted ? null : r.data })),
+    changes: results.map((r) => ({ kind: r.kind, id: r.id, data: r.data })),
   });
 }
 

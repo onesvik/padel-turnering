@@ -2,8 +2,34 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { PlayerGroup, Template } from "../domain/presets";
 import type { Id, Player, Tournament } from "../domain/types";
 import { backupLibrarySoon, backupMilestone } from "./backup";
-import { type ClubSetting, db } from "./db";
+import { type ClubSetting, db, moveToTrash, type SyncKind, type Trashed } from "./db";
 import { enqueue, enqueueMany } from "./sync";
+
+const tables = { players: db.players, tournaments: db.tournaments, groups: db.groups, templates: db.templates, club: db.club };
+type Table = typeof db.players;
+
+/** Deletes everywhere in the club, keeping a copy in Recently deleted. */
+async function remove(kind: SyncKind, id: Id) {
+  const table = tables[kind] as Table;
+  await db.transaction("rw", [table, db.trash, db.history], async () => {
+    await moveToTrash(kind, await table.get(id));
+    await table.delete(id);
+    if (kind === "tournaments") await db.history.where("tournamentId").equals(id).delete();
+  });
+  await enqueue(kind, id);
+}
+
+export const useTrash = () => useLiveQuery(() => db.trash.orderBy("deletedAt").reverse().toArray(), []);
+
+/** Puts a deleted record back, on every device in the club. */
+export async function restoreTrashed(t: Trashed) {
+  await db.transaction("rw", [tables[t.kind], db.trash], async () => {
+    await (tables[t.kind] as Table).put(t.data as Player);
+    await db.trash.delete(t.key);
+  });
+  await enqueue(t.kind, t.id);
+  if (t.kind !== "tournaments") backupLibrarySoon();
+}
 
 export const usePlayers = () =>
   useLiveQuery(() => db.players.toArray().then((ps) => ps.sort((a, b) => a.name.localeCompare(b.name))), []);
@@ -33,20 +59,13 @@ export const savePlayer = withLibraryBackup(async (p: Player) => {
   await db.players.put(p);
   await enqueue("players", p.id);
 });
-export const deletePlayer = withLibraryBackup(async (id: Id) => {
-  await db.players.delete(id);
-  await enqueue("players", id);
-});
+export const deletePlayer = withLibraryBackup((id: Id) => remove("players", id));
 export async function saveTournament(t: Tournament) {
   await db.tournaments.put(t);
   await enqueue("tournaments", t.id);
 }
 
-export async function deleteTournament(id: Id) {
-  await db.history.where("tournamentId").equals(id).delete();
-  await db.tournaments.delete(id);
-  await enqueue("tournaments", id);
-}
+export const deleteTournament = (id: Id) => remove("tournaments", id);
 
 const keepVersions = 100;
 
@@ -98,18 +117,12 @@ export const saveGroup = withLibraryBackup(async (g: PlayerGroup) => {
   await db.groups.put(g);
   await enqueue("groups", g.id);
 });
-export const deleteGroup = withLibraryBackup(async (id: Id) => {
-  await db.groups.delete(id);
-  await enqueue("groups", id);
-});
+export const deleteGroup = withLibraryBackup((id: Id) => remove("groups", id));
 export const saveTemplate = withLibraryBackup(async (t: Template) => {
   await db.templates.put(t);
   await enqueue("templates", t.id);
 });
-export const deleteTemplate = withLibraryBackup(async (id: Id) => {
-  await db.templates.delete(id);
-  await enqueue("templates", id);
-});
+export const deleteTemplate = withLibraryBackup((id: Id) => remove("templates", id));
 
 /** The club's own list of departments, or empty when the club hasn't made one (players then type freely). */
 export const useDepartmentList = () =>

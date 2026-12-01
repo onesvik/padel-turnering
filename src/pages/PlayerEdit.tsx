@@ -240,7 +240,7 @@ export function PlayerEdit() {
           icon="trash"
           className="mt-3 w-full"
           onClick={() => {
-            if (!confirm(`Delete ${existing.name}? Their past results stay in old tournaments, but this profile and its stats go.`)) return;
+            if (!confirm(`Delete ${existing.name}? Their past results stay in old tournaments, but this profile and its stats go. You can put it back from Settings → Recently deleted.`)) return;
             void deletePlayer(existing.id).then(() => navigate("/players", { replace: true }));
           }}
         >

@@ -125,3 +125,10 @@ pnpm build      # production build + service worker
 - `worker/`: the Cloudflare Worker (`/api/sync`, then static files)
 
 Data lives in the browser, and with a club code also in D1. Settings → Download backup still works.
+
+Deleting never loses anything for good. Each device keeps the last 100 deleted records (its own deletes and those synced from other devices) under Settings → Recently deleted, where Restore puts them back everywhere. D1 also keeps a deleted record's last data, so it can be recovered even when no device still has it:
+
+```sql
+SELECT kind, id, json_extract(data, '$.name') AS name, seq FROM club_records WHERE club = 'capgemini' AND deleted = 1 ORDER BY seq DESC;
+UPDATE club_records SET deleted = 0, seq = (SELECT MAX(seq) + 1 FROM club_records) WHERE club = 'capgemini' AND kind = 'tournaments' AND id = '<id>';
+```
