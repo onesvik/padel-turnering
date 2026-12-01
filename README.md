@@ -6,7 +6,7 @@ A phone-first web app for running padel tournaments. Install it from the browser
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams (walkovers are awarded automatically)
 - **Players:** saved profiles with photo, nickname, playing hand and racket (brand, model and shape, or rental)
-- **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard
+- **Stats:** per-player win rate, form, trend, best partner, toughest opponent, head-to-head, all-time leaderboard by Elo (or win %, sessions, or share of points/games won, which compares across scoring types)
 - **Groups + playoffs:** round robin inside each group in a planned order, "Start playoffs now" whenever you want, A playoff for the top N per group and B playoff for the rest, 3rd place matches; seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A)
 - **Level scores:** a draw by default, or pick the winner; in playoffs a winner is required
 - **Undo:** every change in a tournament can be undone

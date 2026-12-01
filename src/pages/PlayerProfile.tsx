@@ -1,9 +1,9 @@
-import { useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { usePlayer, usePlayers, useTournaments } from "../data/store";
-import { computeElo, eloStart } from "../domain/elo";
+import { eloStart } from "../domain/elo";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
-import { isLeftOut, racketLabel, ratedOn } from "../domain/types";
+import { isLeftOut, racketLabel } from "../domain/types";
+import { useRatings } from "../ui/elo";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -16,11 +16,7 @@ export function PlayerProfile() {
   const saved = usePlayers();
   const players = saved ?? [];
   const tournaments = useTournaments();
-  const ratings = useMemo(() => {
-    if (!tournaments) return undefined;
-    const byId = new Map((saved ?? []).map((p) => [p.id, p]));
-    return computeElo(tournaments, { isRated: (pid, date) => ratedOn(byId.get(pid), date) });
-  }, [tournaments, saved]);
+  const ratings = useRatings(saved, tournaments);
   if (player === undefined || !tournaments || !ratings) return null;
   if (!player) return <PageHeader back title="Not found" />;
 
