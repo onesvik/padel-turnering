@@ -28,6 +28,7 @@ const paths = {
   tv: "M3 5h18v12H3zM8 21h8M12 17v4",
   undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11",
   expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
 } as const;
 
 export type IconName = keyof typeof paths;
