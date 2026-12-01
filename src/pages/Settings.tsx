@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type BackupEntry, listBackups, restoreBackup } from "../data/backup";
 import { exportBackup, importBackup } from "../data/store";
-import { Button, Card, PageHeader, Section, Segmented } from "../ui/kit";
+import { connect, disconnect, getClubCode, syncNow, useSyncState } from "../data/sync";
+import { Button, Card, PageHeader, Section, Segmented, TextInput } from "../ui/kit";
+import { SyncDot, syncLabel } from "../ui/sync";
 import { getTheme, setTheme, type Theme } from "../ui/theme";
 
 const when = (iso: string) =>
@@ -68,6 +70,8 @@ export function Settings() {
         />
         <p className="mt-2 text-xs text-mute">Auto follows your device. Dark usually looks best on a TV.</p>
       </Section>
+
+      <ClubSync />
 
       <Section title="Your data">
         <Card className="p-4 text-sm text-mute">
@@ -142,5 +146,89 @@ export function Settings() {
         </div>
       </Section>
     </>
+  );
+}
+
+function ClubSync() {
+  const sync = useSyncState();
+  const [connected, setConnected] = useState<boolean>();
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    void getClubCode().then((c) => setConnected(!!c));
+  }, [sync.status]);
+
+  const join = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await connect(code);
+      setCode("");
+      setConnected(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't connect");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (connected === undefined) return null;
+
+  return (
+    <Section title="Club sync">
+      {connected ? (
+        <Card className="p-4 text-sm">
+          <div className="flex items-center gap-2 font-semibold">
+            <SyncDot />
+            {syncLabel(sync)}
+          </div>
+          <p className="mt-2 text-mute">
+            Players, tournaments, groups and templates are shared with every device that has the club code. If two
+            devices change the same tournament, the last save wins, so let one device keep score.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button onClick={() => void syncNow()}>Sync now</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (confirm("Stop syncing on this device? Everything stays here, but changes are no longer shared.")) {
+                  void disconnect().then(() => setConnected(false));
+                }
+              }}
+            >
+              Disconnect
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <Card className="grid gap-3 p-4 text-sm">
+          <p className="text-mute">
+            Enter the club code to share players and results with the club. Everything already on this device is
+            uploaded too, and replaces the club's copy of the same records.
+          </p>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void join();
+            }}
+          >
+            <TextInput
+              type="password"
+              autoComplete="off"
+              placeholder="Club code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <Button type="submit" variant="primary" disabled={busy || !code.trim()}>
+              Connect
+            </Button>
+          </form>
+          {error && <p className="text-loss">{error}</p>}
+        </Card>
+      )}
+    </Section>
   );
 }

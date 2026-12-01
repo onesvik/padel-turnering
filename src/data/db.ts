@@ -15,6 +15,16 @@ export interface Setting {
   value: unknown;
 }
 
+/** A record changed here that the club server hasn't heard about yet. */
+export interface Outbox {
+  key: string;
+  kind: SyncKind;
+  id: Id;
+  at: number;
+}
+
+export type SyncKind = "players" | "tournaments" | "groups" | "templates";
+
 /** Browser storage for now. Everything goes through ./store, so a cloud backend can replace this later. */
 export const db = new Dexie("padel") as Dexie & {
   players: EntityTable<Player, "id">;
@@ -23,6 +33,7 @@ export const db = new Dexie("padel") as Dexie & {
   groups: EntityTable<PlayerGroup, "id">;
   templates: EntityTable<Template, "id">;
   history: EntityTable<Snapshot, "id">;
+  outbox: EntityTable<Outbox, "key">;
 };
 
 db.version(1).stores({
@@ -38,4 +49,8 @@ db.version(2).stores({
 
 db.version(3).stores({
   history: "++id, tournamentId",
+});
+
+db.version(4).stores({
+  outbox: "key",
 });
