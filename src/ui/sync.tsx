@@ -68,16 +68,10 @@ export function ClubGate() {
   return (
     <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
       <div className="w-full animate-rise">
-        <h1 className="font-display leading-none font-extrabold uppercase">
-          <span className="block text-2xl tracking-wide text-mute">Welcome to</span>
-          <span className="block text-7xl">
-            <span className="text-court">Pad</span>
-            <span className="text-ball">elo</span>
-          </span>
+        <h1 className="mb-6 font-display text-7xl leading-none font-extrabold uppercase">
+          <span className="text-court">Pad</span>
+          <span className="text-ball">elo</span>
         </h1>
-        <p className="mt-4 mb-6 text-mute">
-          Enter your club's code to see its players, tournaments and Elo. Ask whoever runs the club if you don't have it.
-        </p>
         <ClubCodeForm join={join} />
         <button type="button" className="mt-8 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={() => void skipClub()}>
           Local only
