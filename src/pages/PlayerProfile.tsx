@@ -4,6 +4,7 @@ import { eloStart } from "../domain/elo";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
 import { isLeftOut, racketLabel } from "../domain/types";
 import { useRatings } from "../ui/elo";
+import { EloChart } from "../ui/elo-chart";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -35,10 +36,6 @@ export function PlayerProfile() {
     .filter((r) => r && r.matches > 0)
     .sort((x, y) => y!.rating - x!.rating);
   const rank = elo && elo.matches > 0 ? rated.indexOf(elo) + 1 : undefined;
-  // Change over the last tournament this player was rated in.
-  const lastId = elo?.history.at(-1)?.tournamentId;
-  const lastSteps = elo?.history.filter((h) => h.tournamentId === lastId) ?? [];
-  const lastChange = lastSteps.length ? Math.round(lastSteps.at(-1)!.after - lastSteps[0]!.before) : undefined;
 
   const relationRow = (r: Relation) => {
     const saved = players.some((p) => p.id === r.key);
@@ -62,6 +59,23 @@ export function PlayerProfile() {
       </div>
     );
   };
+
+  const personCard = (label: string, r: Relation | undefined) => (
+    <Card className="flex flex-col items-center px-1.5 py-3 text-center">
+      {r ? (
+        <>
+          <Avatar name={r.name} photo={photoOf(r.key)} size={30} />
+          <div className="mt-1 w-full truncate text-sm leading-tight font-semibold" title={r.name}>
+            {r.name.trim().split(/\s+/)[0]}
+          </div>
+          <div className="text-xs text-mute tabular">{pct(winRate(r))}</div>
+        </>
+      ) : (
+        <div className="font-display text-3xl leading-none font-extrabold">–</div>
+      )}
+      <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">{label}</div>
+    </Card>
+  );
 
   return (
     <>
@@ -89,25 +103,25 @@ export function PlayerProfile() {
       ) : (
         <>
           <div className="mb-4 py-4 text-center">
-            {/* Outer columns of equal width keep the number centred, with the label just left of it. */}
+            {/* Outer columns of equal width keep the number centred: the label left of it, the club rank right. */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2">
               <span className="justify-self-end text-xs font-semibold tracking-wider text-mute uppercase">Elo</span>
               <span className="font-display text-7xl leading-none font-extrabold text-accent tabular">
                 {Math.round(elo?.rating ?? eloStart)}
               </span>
+              {rank && (
+                <span className="justify-self-start text-sm font-semibold text-mute tabular" title={`#${rank} of ${rated.length} in the club`}>
+                  #{rank}
+                </span>
+              )}
             </div>
-            {rank && (
-              <div className="mt-2 text-sm text-mute tabular">
-                {[
-                  `#${rank} of ${rated.length} in the club`,
-                  `peak ${Math.round(elo!.peak)}`,
-                  lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-            )}
           </div>
+
+          {elo && elo.history.length >= 2 && (
+            <div className="mb-7">
+              <EloChart history={elo.history} names={new Map(tournaments.map((t) => [t.id, t.name]))} />
+            </div>
+          )}
 
           {s.matches === 0 ? (
             <Empty icon="chart" title="No matches yet">
@@ -116,26 +130,12 @@ export function PlayerProfile() {
           ) : (
             <>
               <div className="mb-7 grid grid-cols-3 gap-2">
-                <Card className="px-2 py-3 text-center">
+                <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Sessions</div>
+                  <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
-                <Card className="px-2 py-3 text-center">
-                  <div className="font-display text-3xl leading-none font-extrabold tabular">{pct(winRate(s))}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Win rate</div>
-                </Card>
-                <Card className="flex flex-col items-center px-2 py-3 text-center">
-                  {best ? (
-                    <>
-                      <Avatar name={best.name} photo={photoOf(best.key)} size={30} />
-                      <div className="mt-1 w-full truncate text-sm leading-tight font-semibold">{best.name}</div>
-                      <div className="text-xs text-mute tabular">{pct(winRate(best))}</div>
-                    </>
-                  ) : (
-                    <div className="font-display text-3xl leading-none font-extrabold">–</div>
-                  )}
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Best partner</div>
-                </Card>
+                {personCard("Best friend", best)}
+                {personCard("Nemesis", nemesis)}
               </div>
 
               <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
@@ -152,10 +152,6 @@ export function PlayerProfile() {
                     </span>
                   ))}
                 </div>
-                <p className="mt-2 text-sm text-mute tabular">
-                  {s.won} won · {s.drawn > 0 ? `${s.drawn} drawn · ` : ""}
-                  {s.lost} lost · {(s.pointsFor / s.matches).toFixed(1)} points per match
-                </p>
               </Section>
 
               {s.history.length > 1 && (
@@ -164,29 +160,14 @@ export function PlayerProfile() {
                 </Section>
               )}
 
-              {nemesis && (
-                <div className="mb-7">
-                  <Card className="p-3.5">
-                    <div className="text-[10px] font-bold tracking-widest text-ink uppercase">Toughest opponent</div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
-                      <span className="truncate font-semibold">{nemesis.name}</span>
-                    </div>
-                    <div className="mt-1 text-xs text-mute">
-                      {pct(winRate(nemesis))} won in {plural(nemesis.matches, "match", "matches")}
-                    </div>
-                  </Card>
-                </div>
-              )}
-
               {s.partners.length > 0 && (
-                <Section title="Partners" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                <Section title="Partners" aside={<span className="text-xs text-mute">W–L</span>}>
                   <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
                 </Section>
               )}
 
               {s.opponents.length > 0 && (
-                <Section title="Opponents" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                <Section title="Opponents" aside={<span className="text-xs text-mute">W–L</span>}>
                   <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
                 </Section>
               )}

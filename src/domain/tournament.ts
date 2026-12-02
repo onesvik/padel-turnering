@@ -436,6 +436,29 @@ export function redrawRound(t: Tournament, rng: Rng = Math.random): Tournament {
   return nextRound(without, rng);
 }
 
+/**
+ * Swaps two participants in the current round of an individual format: between courts, between
+ * sides, or with someone sitting out. Courts that already have a result stay as they are.
+ */
+export function swapPlayers(t: Tournament, x: Id, y: Id): Tournament {
+  const cur = currentRound(t);
+  if (!cur || x === y || isTeamFormat(t.format) || cur.stage === "knockout") return t;
+  const matches = roundMatches(t, cur.index);
+  const locked = (id: Id) => matches.some((m) => m.result && [...m.a, ...m.b].includes(id));
+  const placed = (id: Id) => cur.byes.includes(id) || matches.some((m) => [...m.a, ...m.b].includes(id));
+  if (locked(x) || locked(y) || !placed(x) || !placed(y)) return t;
+  const other = (id: Id) => (id === x ? y : id === y ? x : id);
+  const pair = (ids: [Id, Id]) => ids.map(other) as [Id, Id];
+  return {
+    ...t,
+    rounds: t.rounds.map((r) => (r.index === cur.index ? { ...r, byes: r.byes.map(other) } : r)),
+    matches: t.matches.map((m) => {
+      if (m.round !== cur.index || ![...m.a, ...m.b].some((id) => id === x || id === y)) return m;
+      return { ...m, a: pair(m.a), b: pair(m.b), live: undefined };
+    }),
+  };
+}
+
 // ---------- scores and clock ----------
 
 export function setResult(t: Tournament, matchId: Id, result: Result | undefined): Tournament {

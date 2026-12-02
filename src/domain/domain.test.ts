@@ -18,6 +18,7 @@ import {
   setActive,
   setResult,
   startKnockout,
+  swapPlayers,
   withdrawTeam,
 } from "./tournament";
 import type { Match, Tournament } from "./types";
@@ -53,6 +54,24 @@ function playRoundRobin(t: Tournament, rng: () => number): Tournament {
 }
 
 const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("swapping players by hand", () => {
+  it("swaps across courts and with someone sitting out, but leaves scored courts alone", () => {
+    const t = createTournament(base({ players: players(9) }), seeded(3));
+    const [m1, m2] = roundMatches(t, 0);
+    const bye = t.rounds[0]!.byes[0]!;
+    const [n1, n2] = roundMatches(swapPlayers(t, m1!.a[0], m2!.b[1]), 0);
+    expect(n1!.a[0]).toBe(m2!.b[1]);
+    expect(n2!.b[1]).toBe(m1!.a[0]);
+
+    const subbed = swapPlayers(t, bye, m1!.b[0]);
+    expect(subbed.rounds[0]!.byes).toEqual([m1!.b[0]]);
+    expect(roundMatches(subbed, 0)[0]!.b[0]).toBe(bye);
+
+    const scored = setResult(t, m1!.id, { a: 13, b: 11 });
+    expect(swapPlayers(scored, m1!.a[0], m2!.a[0])).toBe(scored);
+  });
+});
 
 describe("americano", () => {
   it("rarely repeats partners", () => {

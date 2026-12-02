@@ -16,6 +16,8 @@ Appen oppdaterer seg selv, og dataene dine blir liggende.
 
 Velg format, poengtelling, baner og spillere. Trykk på en bane for å føre resultatet. Alt kan angres.
 
+I Americano og Mexicano kan du trykke **Swap** på runden for å bytte spillere selv, også med de som sitter over. Baner som har fått resultat, låses.
+
 - **Americano / Mexicano:** du får ny makker hver runde, og alle rangeres hver for seg.
 - **Team Americano / Team Mexicano:** du spiller med fast makker.
 - **Grupper + sluttspill:** først gruppespill, så A- og B-sluttspill.

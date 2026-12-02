@@ -35,6 +35,7 @@ import {
   startClock,
   startKnockout,
   substitute,
+  swapPlayers,
   teamName,
   withdrawTeam,
 } from "../domain/tournament";
@@ -42,6 +43,7 @@ import { type Id, isIndividual, isLeague, isTeamFormat, type Match, type Result,
 import { RoundClock } from "../ui/clock";
 import { matchCaption, roundTitle } from "../ui/rounds";
 import { CourtCard, ScoreSheet } from "../ui/court";
+import { SwapBoard } from "../ui/swap-board";
 import { formatDate, formats, today } from "../ui/formats";
 import { playoffTiming, toMinutes } from "../domain/plan";
 import { Button, Icon, IconButton, PageHeader, plural, Section, Segmented, Sheet, Stepper, TextInput } from "../ui/kit";
@@ -157,6 +159,9 @@ function Matches({
   const open = cur ? roundMatches(t, cur.index).filter((m) => !m.result).length : 0;
   const curHasScores = cur ? roundMatches(t, cur.index).some((m) => m.result) : true;
   const finished = t.status === "finished";
+  const canSwap = !!cur && !finished && isIndividual(t.format) && cur.stage !== "knockout" && open > 0;
+  const [swapping, setSwapping] = useState(false);
+  const showSwap = swapping && canSwap;
   const walkovers = t.matches.filter((m) => m.round === -1);
   const byeNames = (r: Round) =>
     r.byes.map((id) => (isTeamFormat(t.format) ? teamName(t, id) : (participant(t, id)?.name ?? "?"))).join(", ");
@@ -194,11 +199,24 @@ function Matches({
         <Section
           title={roundTitle(t, cur)}
           aside={
-            !curHasScores && !finished && cur.stage !== "knockout" ? (
-              <Button variant="quiet" icon="shuffle" className="px-0 py-0" onClick={() => update((x) => redrawRound(x))}>
-                Redraw
+            showSwap ? (
+              <Button variant="quiet" icon="check" className="px-0 py-0" onClick={() => setSwapping(false)}>
+                Done
               </Button>
-            ) : undefined
+            ) : (
+              <div className="flex gap-4">
+                {canSwap && (
+                  <Button variant="quiet" icon="swap" className="px-0 py-0" onClick={() => setSwapping(true)}>
+                    Swap
+                  </Button>
+                )}
+                {!curHasScores && !finished && cur.stage !== "knockout" && (
+                  <Button variant="quiet" icon="shuffle" className="px-0 py-0" onClick={() => update((x) => redrawRound(x))}>
+                    Redraw
+                  </Button>
+                )}
+              </div>
+            )
           }
         >
           {t.scoring.kind === "time" && !finished && (
@@ -210,23 +228,29 @@ function Matches({
               onReset={() => update((x) => resetClock(x, cur.index), false)}
             />
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {roundMatches(t, cur.index)
-              .sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court))
-              .map((m, i) => (
-                <div key={m.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
-                  {matchCaption(t, m) && (
-                    <div className="mb-1.5 text-xs font-bold tracking-widest text-accent uppercase">{matchCaption(t, m)}</div>
-                  )}
-                  <CourtCard t={t} m={m} players={players} {...scoreProps(m)} />
-                </div>
-              ))}
-          </div>
-          {cur.byes.length > 0 && (
-            <p className="mt-3 text-sm text-mute">
-              <span className="font-semibold text-ink">{cur.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span>{" "}
-              {byeNames(cur)}
-            </p>
+          {showSwap ? (
+            <SwapBoard t={t} round={cur} players={players} onSwap={(x, y) => update((tt) => swapPlayers(tt, x, y))} />
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {roundMatches(t, cur.index)
+                  .sort((a, b) => (a.court < 0 ? 99 : a.court) - (b.court < 0 ? 99 : b.court))
+                  .map((m, i) => (
+                    <div key={m.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+                      {matchCaption(t, m) && (
+                        <div className="mb-1.5 text-xs font-bold tracking-widest text-accent uppercase">{matchCaption(t, m)}</div>
+                      )}
+                      <CourtCard t={t} m={m} players={players} {...scoreProps(m)} />
+                    </div>
+                  ))}
+              </div>
+              {cur.byes.length > 0 && (
+                <p className="mt-3 text-sm text-mute">
+                  <span className="font-semibold text-ink">{cur.stage === "knockout" ? "Bye to next round" : "Sitting out"}:</span>{" "}
+                  {byeNames(cur)}
+                </p>
+              )}
+            </>
           )}
         </Section>
       )}

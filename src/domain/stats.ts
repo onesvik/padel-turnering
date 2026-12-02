@@ -174,11 +174,15 @@ export function playerStats(playerId: Id, tournaments: readonly Tournament[], hi
 
 export const winRate = (r: { matches: number; won: number }) => (r.matches ? r.won / r.matches : 0);
 
-/** Best partner / toughest opponent, among those met at least `min` times. */
+/**
+ * Highest ("best") or lowest ("worst") win rate among those met at least `min` times. A tie goes
+ * to whoever you've played the most, then to the first in the list.
+ */
 export function standout(relations: readonly Relation[], pick: "best" | "worst", min = 2): Relation | undefined {
-  const eligible = relations.filter((r) => r.matches >= min);
-  const sorted = [...eligible].sort((x, y) => winRate(y) - winRate(x) || y.matches - x.matches);
-  return pick === "best" ? sorted[0] : sorted.at(-1);
+  const sign = pick === "best" ? 1 : -1;
+  return relations
+    .filter((r) => r.matches >= min)
+    .sort((x, y) => sign * (winRate(y) - winRate(x)) || y.matches - x.matches)[0];
 }
 
 export interface HeadToHead {

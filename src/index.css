@@ -81,6 +81,8 @@
   html {
     /* The header bar is 100vw wide, which includes the scrollbar; clip (unlike hidden) keeps it sticky. */
     overflow-x: clip;
+    /* Room for the scrollbar on every page, so the centred column doesn't jump between short and long pages on desktop. */
+    scrollbar-gutter: stable;
     background: var(--color-page);
     color-scheme: light dark;
     -webkit-tap-highlight-color: transparent;
