@@ -60,8 +60,11 @@ export function PlayerProfile() {
     );
   };
 
+  const cardTitle = (label: string) => <div className="mb-2 text-[11px] font-bold tracking-wider uppercase">{label}</div>;
+
   const personCard = (label: string, r: Relation | undefined) => (
     <Card className="flex flex-col items-center px-1.5 py-3 text-center">
+      {cardTitle(label)}
       {r ? (
         <>
           <Avatar name={r.name} photo={photoOf(r.key)} size={30} />
@@ -73,9 +76,8 @@ export function PlayerProfile() {
           </div>
         </>
       ) : (
-        <div className="font-display text-3xl leading-none font-extrabold">–</div>
+        <div className="my-auto font-display text-3xl leading-none font-extrabold text-mute">–</div>
       )}
-      <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">{label}</div>
     </Card>
   );
 
@@ -164,9 +166,9 @@ export function PlayerProfile() {
           ) : (
             <>
               <div className="mb-7 grid grid-cols-3 gap-2">
-                <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
-                  <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
+                <Card className="flex flex-col items-center px-1.5 py-3 text-center">
+                  {cardTitle("Sessions")}
+                  <div className="my-auto font-display text-4xl leading-none font-extrabold tabular">{s.tournaments}</div>
                 </Card>
                 {personCard("Dynamic duo", duo)}
                 {personCard("Kryptonite", kryptonite)}
