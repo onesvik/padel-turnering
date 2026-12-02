@@ -34,7 +34,7 @@ export function App() {
   }
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
-      <SyncBadge />
+      <SyncBadge aboveTabs={showTabs} />
       <SyncNotice />
       <main className={showTabs ? "pb-28" : "pb-10"}>
         <Routes>
