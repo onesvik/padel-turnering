@@ -4,6 +4,7 @@ import { eloStart } from "../domain/elo";
 import { playerStats, type Relation, standout, winRate } from "../domain/stats";
 import { isLeftOut, racketLabel } from "../domain/types";
 import { useRatings } from "../ui/elo";
+import { EloChart } from "../ui/elo-chart";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -108,6 +109,12 @@ export function PlayerProfile() {
               </div>
             )}
           </div>
+
+          {elo && elo.history.length >= 2 && (
+            <div className="mb-7">
+              <EloChart history={elo.history} names={new Map(tournaments.map((t) => [t.id, t.name]))} />
+            </div>
+          )}
 
           {s.matches === 0 ? (
             <Empty icon="chart" title="No matches yet">
