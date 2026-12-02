@@ -129,14 +129,10 @@ export function PlayerProfile() {
             </Empty>
           ) : (
             <>
-              <div className="mb-7 grid grid-cols-4 gap-2">
+              <div className="mb-7 grid grid-cols-3 gap-2">
                 <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
                   <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
-                </Card>
-                <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
-                  <div className="font-display text-3xl leading-none font-extrabold tabular">{pct(winRate(s))}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Win rate</div>
                 </Card>
                 {personCard("Best friend", best)}
                 {personCard("Nemesis", nemesis)}
