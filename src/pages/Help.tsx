@@ -55,6 +55,13 @@ export function Help() {
   return (
     <>
       <PageHeader back title="How it works" />
+      <p className="mb-6 rounded-2xl bg-accent/10 px-4 py-3 text-sm ring-1 ring-accent/30">
+        Want to add or change something? Send a message to Oliver or open a pull request on{" "}
+        <a href="https://github.com/onesvik/padelo" target="_blank" rel="noreferrer" className="font-semibold text-accent underline">
+          GitHub
+        </a>
+        .
+      </p>
       {sections.map((s) => (
         <Section key={s.title} title={s.title}>
           <dl className="divide-y divide-line rounded-2xl bg-surface/60 px-4 text-sm ring-1 ring-line">
