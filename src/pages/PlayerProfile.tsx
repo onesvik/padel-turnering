@@ -167,7 +167,7 @@ export function PlayerProfile() {
                   <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
                 {personCard("Dynamic duo", best)}
-                {personCard("Nemesis", nemesis)}
+                {personCard("Kryptonite", nemesis)}
               </div>
 
               <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
