@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
-import { headToHead, playerStats, winRate } from "../domain/stats";
-import { departmentKey, departments, type Id, isLeftOut } from "../domain/types";
+import { headToHead, playerStats, sharedPlaces, winRate } from "../domain/stats";
+import { winners } from "../domain/tournament";
+import { departmentKey, departments, type Id, isLeftOut, type Player, type Tournament } from "../domain/types";
+import { formatDate } from "../ui/formats";
 import { useRatings } from "../ui/elo";
-import { Card, Empty, PageHeader, Picker, pct, plural, Section, Segmented } from "../ui/kit";
+import { Card, Empty, Icon, PageHeader, Picker, pct, plural, Section, Segmented, Sheet, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
 type Sort = "elo" | "rate" | "sessions" | "share";
@@ -50,6 +52,11 @@ export function Stats() {
   // The department filter narrows the leaderboard only; head-to-head still lists everyone.
   const board = dept ? rows.filter((r) => departmentKey(r.p.department) === dept) : rows;
   const fadeFew = ranked && board.some((r) => r.s.matches >= minMatches);
+  // Equal values as shown (rounded Elo, whole percent) share a place, never across the match minimum.
+  const places = sharedPlaces(board, (r) => {
+    const shown = sort === "elo" ? Math.round(r.elo) : sort === "sessions" ? r.s.tournaments : Math.round(value(r) * 100);
+    return ranked ? `${r.s.matches >= minMatches}:${shown}` : shown;
+  });
   const h = a && b && a !== b ? headToHead(a, b, tournaments) : undefined;
   const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? "";
 
@@ -94,7 +101,7 @@ export function Stats() {
               {board.length === 0 && <div className="py-3 text-sm text-mute">Nobody in this department has played yet.</div>}
               {board.map((r, i) => (
                 <Link key={r.p.id} to={`/players/${r.p.id}`} className={`flex items-center gap-3 py-2.5 ${fadeFew && r.s.matches < minMatches ? "opacity-60" : ""}`}>
-                  <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{i + 1}</span>
+                  <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{places[i]}</span>
                   <Avatar name={r.p.name} photo={r.p.photo} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.p.name}</span>
@@ -122,19 +129,7 @@ export function Stats() {
                 { v: b, set: setB },
               ].map((sel, i) =>
                 sel ? (
-                  <select
-                    key={i}
-                    value={sel.v}
-                    onChange={(e) => sel.set(e.target.value)}
-                    className="w-full rounded-xl bg-page/60 px-3 py-3 text-ink ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
-                  >
-                    <option value="">Pick player</option>
-                    {rows.map((r) => (
-                      <option key={r.p.id} value={r.p.id}>
-                        {r.p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <PlayerPick key={i} value={sel.v} players={rows.map((r) => r.p)} onChange={sel.set} />
                 ) : (
                   <span key={i} className="font-display text-xl font-extrabold text-mute">
                     VS
@@ -180,8 +175,106 @@ export function Stats() {
               </div>
             )}
           </Section>
+
+          <TournamentWinners tournaments={tournaments} players={everyone} />
         </>
       )}
     </>
+  );
+}
+
+/** A field that opens a sheet with a search box over the players, by name or nickname. */
+function PlayerPick({ value, players, onChange }: { value: Id; players: readonly Player[]; onChange: (id: Id) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const picked = players.find((p) => p.id === value);
+  const q = query.trim().toLocaleLowerCase();
+  const shown = [...players]
+    .filter((p) => !q || p.name.toLocaleLowerCase().includes(q) || p.nickname?.toLocaleLowerCase().includes(q))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full min-w-0 items-center gap-2 rounded-xl bg-page/60 px-3 py-2.5 text-left ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {picked && <Avatar name={picked.name} photo={picked.photo} size={26} />}
+        <span className={`min-w-0 flex-1 truncate ${picked ? "font-semibold" : "text-mute"}`}>{picked?.name ?? "Pick player"}</span>
+        <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-mute" />
+      </button>
+      <Sheet open={open} onClose={close} title="Pick player">
+        <TextInput type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        <div className="mt-3 divide-y divide-line">
+          {shown.length === 0 && <div className="py-3 text-sm text-mute">No one called “{query.trim()}”.</div>}
+          {shown.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                onChange(p.id);
+                close();
+              }}
+              className={`flex w-full items-center gap-3 py-2.5 text-left ${p.id === value ? "text-accent" : ""}`}
+            >
+              <Avatar name={p.name} photo={p.photo} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{p.name}</span>
+                {p.nickname && <span className="block truncate text-xs text-mute">“{p.nickname}”</span>}
+              </span>
+              {p.id === value && <Icon name="check" className="size-5 shrink-0" />}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+/** Finished tournaments, newest first, with who won each. */
+function TournamentWinners({ tournaments, players }: { tournaments: readonly Tournament[]; players: readonly Player[] }) {
+  const [all, setAll] = useState(false);
+  const list = tournaments
+    .filter((t) => t.status === "finished")
+    .map((t) => ({ t, won: winners(t) }))
+    .filter((r) => r.won.length > 0)
+    .sort((x, y) => y.t.date.localeCompare(x.t.date) || y.t.createdAt - x.t.createdAt);
+  if (list.length === 0) return null;
+  const limit = 10;
+  const photo = (playerId?: Id) => players.find((p) => p.id === playerId)?.photo;
+
+  return (
+    <Section title="Tournament winners">
+      <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+        {(all ? list : list.slice(0, limit)).map(({ t, won }) => (
+          <Link key={t.id} to={`/t/${t.id}`} className="flex items-center gap-3 py-2.5">
+            <div className="flex shrink-0 -space-x-3">
+              {won.map((p) => (
+                <span key={p.id} className="rounded-full ring-2 ring-surface">
+                  <Avatar name={p.name} photo={photo(p.playerId)} size={36} />
+                </span>
+              ))}
+            </div>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{won.map((p) => p.name).join(" & ")}</span>
+              <span className="block truncate text-xs text-mute">
+                {t.name} · {formatDate(t.date)}
+              </span>
+            </span>
+            <Icon name="trophy" className="size-4 shrink-0 text-accent" />
+          </Link>
+        ))}
+      </div>
+      {list.length > limit && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-sm font-semibold text-accent">
+          {all ? "Show fewer" : `Show all ${list.length}`}
+        </button>
+      )}
+    </Section>
   );
 }

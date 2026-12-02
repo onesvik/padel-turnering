@@ -3,7 +3,7 @@ import { estimate, timing } from "./plan";
 import { buildBracket, seeded } from "./schedule";
 import { outcome, resultFromSets, validate } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
-import { headToHead, playerStats } from "./stats";
+import { headToHead, playerStats, sharedPlaces } from "./stats";
 import {
   addParticipant,
   champion,
@@ -19,6 +19,7 @@ import {
   setResult,
   startKnockout,
   swapPlayers,
+  winners,
   withdrawTeam,
 } from "./tournament";
 import type { Match, Tournament } from "./types";
@@ -54,6 +55,24 @@ function playRoundRobin(t: Tournament, rng: () => number): Tournament {
 }
 
 const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("winners", () => {
+  it("is the top player in Americano and both partners in team formats", () => {
+    const rng = seeded(4);
+    const solo = playRound(createTournament(base({}), rng));
+    expect(winners(solo).map((p) => p.id)).toEqual([individualStandings(solo)[0]!.id]);
+    const teams = playRound(createTournament(base({ format: "teams" }), rng));
+    expect(winners(teams)).toHaveLength(2);
+    expect(winners(createTournament(base({}), rng))).toEqual([]);
+  });
+});
+
+describe("shared places", () => {
+  it("gives equal values the same place and skips the next", () => {
+    expect(sharedPlaces([1010, 1010, 1000], (x) => x)).toEqual([1, 1, 3]);
+    expect(sharedPlaces([5, 4, 4, 4, 3], (x) => x)).toEqual([1, 2, 2, 2, 5]);
+  });
+});
 
 describe("swapping players by hand", () => {
   it("swaps across courts and with someone sitting out, but leaves scored courts alone", () => {
