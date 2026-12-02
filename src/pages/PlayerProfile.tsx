@@ -23,8 +23,8 @@ export function PlayerProfile() {
   const out = isLeftOut(player);
   const hidden = new Set(players.filter(isLeftOut).map((p) => p.id));
   const s = playerStats(player.id, tournaments, hidden);
-  const best = standout(s.partners, "best", 1);
-  const nemesis = standout(s.opponents, "worst", 1);
+  const duo = standout(s.partners, "best");
+  const kryptonite = standout(s.opponents, "worst");
   const photoOf = (key: string) => players.find((p) => p.id === key)?.photo;
   const recent = s.form.slice(-10);
 
@@ -68,7 +68,9 @@ export function PlayerProfile() {
           <div className="mt-1 w-full truncate text-sm leading-tight font-semibold" title={r.name}>
             {r.name.trim().split(/\s+/)[0]}
           </div>
-          <div className="text-xs text-mute tabular">{pct(winRate(r))}</div>
+          <div className="text-xs text-mute tabular">
+            {r.won}–{r.lost}
+          </div>
         </>
       ) : (
         <div className="font-display text-3xl leading-none font-extrabold">–</div>
@@ -166,8 +168,8 @@ export function PlayerProfile() {
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
                   <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
-                {personCard("Dynamic duo", best)}
-                {personCard("Kryptonite", nemesis)}
+                {personCard("Dynamic duo", duo)}
+                {personCard("Kryptonite", kryptonite)}
               </div>
 
               <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>

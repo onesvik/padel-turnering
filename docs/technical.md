@@ -18,7 +18,7 @@ A phone-first web app (PWA) for running padel tournaments. It installs from the 
 - **Groups + playoffs:** round robin in each group in a planned order, "Start playoffs now" at any time, an A playoff for the top N per group and a B playoff for the rest. Seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A).
 - **Court booking:** from/until and changeover; the setup says how many group rounds fit and when to start the playoffs.
 - **Players:** profiles with photo, nickname, email, department, playing hand, preferred side and racket. Players can be sorted and filtered by department, and each club can keep its own department list.
-- **Stats:** per player win rate, form, trend, best partner, toughest opponent and head-to-head; the leaderboard by Elo, win %, sessions or share of points won.
+- **Stats:** per player an Elo chart, form, partners and opponents, the dynamic duo (most net wins together) and kryptonite (most net losses against); head-to-head; the leaderboard by Elo, win %, sessions or share of points won, where equal values share a place; and every tournament's winners.
 - **Presets:** player groups and tournament templates. Names can be pasted or uploaded and are matched to saved players.
 - **TV view:** a big-screen window with courts, clock and standings that updates live.
 - **Results email:** written in Norwegian (winner, top 5, biggest Elo gains, and highlights: closest match, underdog, undefeated, biggest win). It opens the sender's own mail app with everyone who played and has an email in Bcc. Nothing is sent from the server.

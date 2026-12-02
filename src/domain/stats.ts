@@ -179,17 +179,19 @@ export function sharedPlaces<T>(sorted: readonly T[], key: (x: T) => number | st
   return places;
 }
 
-export const winRate =(r: { matches: number; won: number }) => (r.matches ? r.won / r.matches : 0);
+export const winRate = (r: { matches: number; won: number }) => (r.matches ? r.won / r.matches : 0);
 
 /**
- * Highest ("best") or lowest ("worst") win rate among those met at least `min` times. A tie goes
- * to whoever you've played the most, then to the first in the list.
+ * Dynamic duo ("best": most wins over losses together) or kryptonite ("worst": most losses over
+ * wins against). Undefined when nobody is ahead on that side. Ties go to the more extreme win
+ * rate, then to whoever you've played the most.
  */
-export function standout(relations: readonly Relation[], pick: "best" | "worst", min = 2): Relation | undefined {
+export function standout(relations: readonly Relation[], pick: "best" | "worst"): Relation | undefined {
   const sign = pick === "best" ? 1 : -1;
+  const net = (r: Relation) => sign * (r.won - r.lost);
   return relations
-    .filter((r) => r.matches >= min)
-    .sort((x, y) => sign * (winRate(y) - winRate(x)) || y.matches - x.matches)[0];
+    .filter((r) => net(r) > 0)
+    .sort((x, y) => net(y) - net(x) || sign * (winRate(y) - winRate(x)) || y.matches - x.matches)[0];
 }
 
 export interface HeadToHead {

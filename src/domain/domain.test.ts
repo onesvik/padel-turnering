@@ -3,7 +3,7 @@ import { estimate, timing } from "./plan";
 import { buildBracket, seeded } from "./schedule";
 import { outcome, resultFromSets, validate } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
-import { headToHead, playerStats, sharedPlaces } from "./stats";
+import { headToHead, playerStats, sharedPlaces, standout } from "./stats";
 import {
   addParticipant,
   champion,
@@ -55,6 +55,18 @@ function playRoundRobin(t: Tournament, rng: () => number): Tournament {
 }
 
 const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("dynamic duo and kryptonite", () => {
+  const r = (key: string, won: number, lost: number) => ({ key, name: key, matches: won + lost, won, lost });
+  it("go by wins over losses, not win rate", () => {
+    const opponents = [r("once", 0, 1), r("often", 3, 7), r("even", 7, 7)];
+    expect(standout(opponents, "worst")?.key).toBe("often");
+    expect(standout([r("lucky", 1, 0), r("solid", 6, 2)], "best")?.key).toBe("solid");
+  });
+  it("is nobody when no one is ahead", () => {
+    expect(standout([r("a", 2, 2), r("b", 3, 1)], "worst")).toBeUndefined();
+  });
+});
 
 describe("winners", () => {
   it("is the top player in Americano and both partners in team formats", () => {
