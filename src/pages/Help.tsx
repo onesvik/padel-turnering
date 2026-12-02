@@ -10,13 +10,13 @@ const sections: { title: string; items: [string, ReactNode][] }[] = [
       ["Mexicano", "New partner every round, and from round 2 you play with and against people near you in the standings."],
       ["Team Americano", "Fixed partners, everyone plays everyone."],
       ["Team Mexicano", "Fixed partners. From round 2 you meet teams near you in the standings."],
-      ["Groups + playoffs", "Round robin in groups, then A and B playoffs."],
+      ["Groups + playoffs", "Round robin in groups, then A and B playoffs. Pick each team's group at setup, or shuffle the groups."],
     ],
   },
   {
     title: "During a tournament",
     items: [
-      ["Swap", "Tap two players to swap them in the current round."],
+      ["Swap", "Tap two players, or two teams, to swap them in the current round. In groups, teams swap only within their group and never into a match already played."],
       ["Redraw", "Draw the current round again, before any score is in."],
       ["Undo", "Every change can be undone."],
       ["TV", "Courts, clock and standings on a big screen."],

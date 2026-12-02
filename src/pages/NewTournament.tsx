@@ -23,6 +23,25 @@ const defaults: Record<Kind, Scoring> = {
   time: { kind: "time", minutes: 12, unit: "games" },
 };
 
+const groupName = (g: number) => `Group ${String.fromCharCode(65 + g)}`;
+
+/** Group per team: the chosen one while it's still valid, otherwise whichever group is smallest. */
+function fillGroups(chosen: readonly (number | undefined)[], teams: number, groups: number): number[] {
+  const out: number[] = [];
+  const size = Array<number>(groups).fill(0);
+  for (let i = 0; i < teams; i++) {
+    const c = chosen[i];
+    if (c !== undefined && c < groups) size[(out[i] = c)]!++;
+  }
+  for (let i = 0; i < teams; i++) {
+    if (out[i] !== undefined) continue;
+    const g = size.indexOf(Math.min(...size));
+    out[i] = g;
+    size[g]!++;
+  }
+  return out;
+}
+
 const defaultName = () => `${new Date().toLocaleDateString("en-GB", { weekday: "long" })} padel`;
 
 export function NewTournament() {
@@ -39,7 +58,12 @@ export function NewTournament() {
   const [scoring, setScoring] = useState<Scoring>(defaults.points);
   const [courts, setCourts] = useState<string[]>(["Court 1", "Court 2"]);
   const [picked, setPicked] = useState<Pick[]>([]);
-  const [groupCount, setGroupCount] = useState(2);
+  const [groupCount, setGroupCountRaw] = useState(2);
+  const [chosenGroups, setChosenGroups] = useState<(number | undefined)[]>([]);
+  const setGroupCount = (n: number) => {
+    setGroupCountRaw(n);
+    setChosenGroups([]);
+  };
   const [advance, setAdvance] = useState(2);
   const [thirdPlace, setThirdPlace] = useState(true);
   const [bookingFrom, setBookingFrom] = useState("");
@@ -64,6 +88,13 @@ export function NewTournament() {
 
   const teamMode = isTeamFormat(format);
   const teamCount = Math.floor(picked.length / 2);
+  const teamGroups = useMemo(() => fillGroups(chosenGroups, teamCount, groupCount), [chosenGroups, teamCount, groupCount]);
+  const sizes = useMemo(() => Array.from({ length: groupCount }, (_, g) => teamGroups.filter((x) => x === g).length), [teamGroups, groupCount]);
+  const shuffleGroups = () => {
+    const next: number[] = [];
+    shuffle(Array.from({ length: teamCount }, (_, i) => i), Math.random).forEach((ti, k) => (next[ti] = k % groupCount));
+    setChosenGroups(next);
+  };
   const photoOf = (p: Pick) => players.find((pl) => pl.id === p.playerId)?.photo;
 
   const setCourtCount = (n: number) =>
@@ -78,10 +109,12 @@ export function NewTournament() {
     if (format === "groups") {
       if (teamCount < groupCount * 2) return `${groupCount} groups need at least ${groupCount * 2} teams`;
       if (playoffs !== "none" && groupCount * advance < 2) return "At least 2 teams must go through to the A playoff";
-      if (playoffs !== "none" && advance > Math.floor(teamCount / groupCount)) return "More teams go through than there are in a group";
+      const small = sizes.findIndex((n) => n < 2);
+      if (small >= 0) return `${groupName(small)} needs at least 2 teams`;
+      if (playoffs !== "none" && advance > Math.min(...sizes)) return "More teams go through than there are in a group";
     }
     return undefined;
-  }, [name, courts, teamMode, picked.length, teamCount, format, groupCount, advance, playoffs]);
+  }, [name, courts, teamMode, picked.length, teamCount, format, groupCount, advance, playoffs, sizes]);
 
   const summary = useMemo(() => {
     const minutes = scoring.kind === "time" ? scoring.minutes : undefined;
@@ -89,7 +122,7 @@ export function NewTournament() {
     if (teamMode) {
       if (teamCount < 2) return "";
       const perRound = Math.min(courts.length, Math.floor(teamCount / 2));
-      const plan = estimate({ format, entrants: teamCount, courts: courts.length, groupCount, advancePerGroup: advance, playoffs, thirdPlace });
+      const plan = estimate({ format, entrants: teamCount, courts: courts.length, groupCount, groupSizes: sizes, advancePerGroup: advance, playoffs, thirdPlace });
       if (format === "teams") return `${teamCount} teams · ${plan.groupRounds} rounds for everyone to meet${time(plan.groupRounds ?? 0)}`;
       if (format === "groups") {
         const groupPart = `groups of ${plan.groupSizes?.join("/")} · full round robin ${plan.groupRounds} rounds`;
@@ -106,7 +139,7 @@ export function NewTournament() {
     return out === 0
       ? `${picked.length} players · everyone plays every round`
       : `${picked.length} players · ${out} sit${out === 1 ? "s" : ""} out each round, taking turns`;
-  }, [teamMode, courts.length, teamCount, picked.length, format, groupCount, advance, playoffs, thirdPlace, scoring]);
+  }, [teamMode, courts.length, teamCount, picked.length, format, groupCount, sizes, advance, playoffs, thirdPlace, scoring]);
 
   const start = async () => {
     const t = createTournament({
@@ -117,6 +150,7 @@ export function NewTournament() {
       courts: courts.map((c) => c.trim()),
       players: picked,
       groupCount: format === "groups" ? groupCount : undefined,
+      groups: format === "groups" ? teamGroups : undefined,
       advancePerGroup: format === "groups" ? advance : undefined,
       playoffB: format === "groups" ? playoffB : undefined,
       thirdPlace: format === "groups" ? thirdPlace : undefined,
@@ -141,6 +175,43 @@ export function NewTournament() {
     }
     setSwapFrom(undefined);
   };
+
+  const teamRow = (ti: number) => (
+    <div key={ti} className="flex items-center gap-2 rounded-2xl bg-surface/60 p-2 ring-1 ring-line">
+      <span className="w-10 shrink-0 text-center font-display text-lg font-extrabold text-mute uppercase">T{ti + 1}</span>
+      {[ti * 2, ti * 2 + 1].map((i) => {
+        const p = picked[i];
+        if (!p) return <span key={i} className="flex-1 text-sm text-mute italic">Add a partner…</span>;
+        return (
+          <PickedChip
+            key={i}
+            p={p}
+            photo={photoOf(p)}
+            selected={swapFrom === i}
+            onTap={() => tapPlayer(i)}
+            onRemove={() => setPicked((ps) => ps.filter((_, j) => j !== i))}
+          />
+        );
+      })}
+      {format === "groups" && groupCount > 1 && ti < teamCount && (
+        <select
+          aria-label={`Group for team ${ti + 1}`}
+          value={teamGroups[ti]}
+          onChange={(e) => {
+            const g = Number(e.target.value);
+            setChosenGroups(teamGroups.map((x, j) => (j === ti ? g : x)));
+          }}
+          className="shrink-0 rounded-full bg-glass py-1 pr-0.5 pl-2 font-display text-base font-extrabold text-accent ring-1 ring-line"
+        >
+          {sizes.map((_, g) => (
+            <option key={g} value={g}>
+              {String.fromCharCode(65 + g)}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
 
   const exclude = new Set(picked.flatMap((p) => (p.playerId ? [p.playerId] : [])));
 
@@ -416,7 +487,7 @@ export function NewTournament() {
             </>
           )}
         </div>
-        {booking && <BookingPlan booking={booking} format={format} teamCount={teamCount} courts={courts.length} groupCount={groupCount} advance={advance} playoffs={playoffs} thirdPlace={thirdPlace} />}
+        {booking && <BookingPlan booking={booking} format={format} teamCount={teamCount} courts={courts.length} groupCount={groupCount} sizes={sizes} advance={advance} playoffs={playoffs} thirdPlace={thirdPlace} />}
       </Section>
 
       <Section
@@ -451,32 +522,35 @@ export function NewTournament() {
           </button>
         </div>
         {teamMode && picked.length > 1 && (
-          <p className="mt-3 text-xs text-mute">Players are paired in order. Tap two players to swap them.</p>
+          <p className="mt-3 text-xs text-mute">
+            Players are paired in order. Tap two players to swap them.
+            {format === "groups" && groupCount > 1 && " Pick each team's group, or shuffle the groups: the teams stay, only their groups change."}
+          </p>
         )}
         {picked.length > 0 && (
           <div className={`mt-3 ${teamMode ? "grid gap-2" : "flex flex-wrap gap-2"}`}>
             {teamMode
-              ? Array.from({ length: Math.ceil(picked.length / 2) }, (_, ti) => (
-                  <div key={ti} className="flex items-center gap-2 rounded-2xl bg-surface/60 p-2 ring-1 ring-line">
-                    <span className="w-14 shrink-0 text-center font-display text-lg font-extrabold text-mute uppercase">
-                      T{ti + 1}
-                    </span>
-                    {[ti * 2, ti * 2 + 1].map((i) => {
-                      const p = picked[i];
-                      if (!p) return <span key={i} className="flex-1 text-sm text-mute italic">Add a partner…</span>;
-                      return (
-                        <PickedChip
-                          key={i}
-                          p={p}
-                          photo={photoOf(p)}
-                          selected={swapFrom === i}
-                          onTap={() => tapPlayer(i)}
-                          onRemove={() => setPicked((ps) => ps.filter((_, j) => j !== i))}
-                        />
-                      );
-                    })}
-                  </div>
-                ))
+              ? format === "groups" && groupCount > 1
+                ? [
+                    teamCount >= 2 && (
+                      <div key="shuffle" className="flex justify-end">
+                        <Button variant="quiet" icon="shuffle" className="px-0 py-0" onClick={shuffleGroups}>
+                          Shuffle groups
+                        </Button>
+                      </div>
+                    ),
+                    ...sizes.map((n, g) => (
+                      <div key={`g${g}`} className="grid gap-2">
+                        <div className="mt-1 flex items-baseline justify-between text-xs font-bold tracking-widest text-mute uppercase">
+                          <span>{groupName(g)}</span>
+                          <span className="font-semibold tracking-normal normal-case">{plural(n, "team")}</span>
+                        </div>
+                        {teamGroups.flatMap((x, ti) => (x === g ? [teamRow(ti)] : []))}
+                      </div>
+                    )),
+                    picked.length % 2 ? teamRow(teamCount) : null,
+                  ]
+                : Array.from({ length: Math.ceil(picked.length / 2) }, (_, ti) => teamRow(ti))
               : picked.map((p, i) => (
                   <PickedChip
                     key={i}
@@ -566,6 +640,7 @@ function BookingPlan({
   teamCount,
   courts,
   groupCount,
+  sizes,
   advance,
   playoffs,
   thirdPlace,
@@ -575,12 +650,13 @@ function BookingPlan({
   teamCount: number;
   courts: number;
   groupCount: number;
+  sizes: number[];
   advance: number;
   playoffs: "none" | "A" | "AB";
   thirdPlace: boolean;
 }) {
   const withPlayoffs = format === "groups" && playoffs !== "none";
-  const plan = estimate({ format, entrants: teamCount, courts, groupCount, advancePerGroup: advance, playoffs, thirdPlace });
+  const plan = estimate({ format, entrants: teamCount, courts, groupCount, groupSizes: sizes, advancePerGroup: advance, playoffs, thirdPlace });
   const tm = timing(booking, withPlayoffs ? (plan.playoffRounds ?? 0) : 0);
   return (
     <div className="mt-3 rounded-2xl bg-accent/10 p-3.5 text-sm ring-1 ring-accent/30">

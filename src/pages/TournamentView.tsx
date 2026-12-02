@@ -36,6 +36,7 @@ import {
   startKnockout,
   substitute,
   swapPlayers,
+  swapTeams,
   teamName,
   withdrawTeam,
 } from "../domain/tournament";
@@ -159,7 +160,7 @@ function Matches({
   const open = cur ? roundMatches(t, cur.index).filter((m) => !m.result).length : 0;
   const curHasScores = cur ? roundMatches(t, cur.index).some((m) => m.result) : true;
   const finished = t.status === "finished";
-  const canSwap = !!cur && !finished && isIndividual(t.format) && cur.stage !== "knockout" && open > 0;
+  const canSwap = !!cur && !finished && cur.stage !== "knockout" && open > 0;
   const [swapping, setSwapping] = useState(false);
   const showSwap = swapping && canSwap;
   const walkovers = t.matches.filter((m) => m.round === -1);
@@ -229,7 +230,7 @@ function Matches({
             />
           )}
           {showSwap ? (
-            <SwapBoard t={t} round={cur} players={players} onSwap={(x, y) => update((tt) => swapPlayers(tt, x, y))} />
+            <SwapBoard t={t} round={cur} players={players} onSwap={(x, y) => update((tt) => (isTeamFormat(tt.format) ? swapTeams : swapPlayers)(tt, x, y))} />
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">

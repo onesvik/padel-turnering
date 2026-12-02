@@ -48,6 +48,8 @@ export interface NewTournament {
   /** In team formats, consecutive entries form a team (0+1, 2+3, …). */
   players: { playerId?: Id; name: string }[];
   groupCount?: number;
+  /** groups format: the group of each team, in team order. Dealt out evenly when left out. */
+  groups?: number[];
   advancePerGroup?: number;
   playoffB?: boolean;
   thirdPlace?: boolean;
@@ -67,7 +69,8 @@ export function createTournament(input: NewTournament, rng: Rng = Math.random): 
       teams.forEach((team, i) => {
         const row = Math.floor(i / groupCount);
         const col = i % groupCount;
-        team.group = row % 2 === 0 ? col : groupCount - 1 - col;
+        const chosen = input.groups?.[i];
+        team.group = chosen !== undefined && chosen < groupCount ? chosen : row % 2 === 0 ? col : groupCount - 1 - col;
       });
     }
   }
@@ -468,6 +471,34 @@ export function swapPlayers(t: Tournament, x: Id, y: Id): Tournament {
       if (m.round !== cur.index || ![...m.a, ...m.b].some((id) => id === x || id === y)) return m;
       return { ...m, a: pair(m.a), b: pair(m.b), live: undefined };
     }),
+  };
+}
+
+/**
+ * Swaps two teams in the current round of a team format: between courts, between sides, or with
+ * a team sitting out. Courts with a result stay as they are. In groups, both teams must be in the
+ * same group, and in a round robin the swap can't make a match that has already been played.
+ */
+export function swapTeams(t: Tournament, x: Id, y: Id): Tournament {
+  const cur = currentRound(t);
+  if (!cur || x === y || !isTeamFormat(t.format) || cur.stage === "knockout") return t;
+  if (t.format === "groups" && team(t, x)?.group !== team(t, y)?.group) return t;
+  const matches = roundMatches(t, cur.index);
+  const sides = (m: Match) => [m.teamA, m.teamB];
+  const locked = (id: Id) => matches.some((m) => m.result && sides(m).includes(id));
+  const placed = (id: Id) => cur.byes.includes(id) || matches.some((m) => sides(m).includes(id));
+  if (locked(x) || locked(y) || !placed(x) || !placed(y)) return t;
+  const other = (id: Id) => (id === x ? y : id === y ? x : id);
+  const earlier: Tournament = { ...t, matches: t.matches.filter((m) => m.round !== cur.index) };
+  const changed = matches.filter((m) => sides(m).some((id) => id === x || id === y));
+  const roundRobin = t.format === "teams" || t.format === "groups";
+  if (roundRobin && changed.some((m) => hasMet(earlier, other(m.teamA!), other(m.teamB!)))) return t;
+  return {
+    ...t,
+    rounds: t.rounds.map((r) => (r.index === cur.index ? { ...r, byes: r.byes.map(other) } : r)),
+    matches: t.matches.map((m) =>
+      changed.includes(m) ? { ...teamMatch(t, other(m.teamA!), other(m.teamB!), m.round, m.court, m.stage), id: m.id } : m,
+    ),
   };
 }
 
