@@ -36,10 +36,6 @@ export function PlayerProfile() {
     .filter((r) => r && r.matches > 0)
     .sort((x, y) => y!.rating - x!.rating);
   const rank = elo && elo.matches > 0 ? rated.indexOf(elo) + 1 : undefined;
-  // Change over the last tournament this player was rated in.
-  const lastId = elo?.history.at(-1)?.tournamentId;
-  const lastSteps = elo?.history.filter((h) => h.tournamentId === lastId) ?? [];
-  const lastChange = lastSteps.length ? Math.round(lastSteps.at(-1)!.after - lastSteps[0]!.before) : undefined;
 
   const relationRow = (r: Relation) => {
     const saved = players.some((p) => p.id === r.key);
@@ -90,24 +86,18 @@ export function PlayerProfile() {
       ) : (
         <>
           <div className="mb-4 py-4 text-center">
-            {/* Outer columns of equal width keep the number centred, with the label just left of it. */}
+            {/* Outer columns of equal width keep the number centred: the label left of it, the club rank right. */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2">
               <span className="justify-self-end text-xs font-semibold tracking-wider text-mute uppercase">Elo</span>
               <span className="font-display text-7xl leading-none font-extrabold text-accent tabular">
                 {Math.round(elo?.rating ?? eloStart)}
               </span>
+              {rank && (
+                <span className="justify-self-start text-sm font-semibold text-mute tabular" title={`#${rank} of ${rated.length} in the club`}>
+                  #{rank}
+                </span>
+              )}
             </div>
-            {rank && (
-              <div className="mt-2 text-sm text-mute tabular">
-                {[
-                  `#${rank} of ${rated.length} in the club`,
-                  `peak ${Math.round(elo!.peak)}`,
-                  lastChange !== undefined && `${lastChange > 0 ? "+" : lastChange < 0 ? "−" : "±"}${Math.abs(lastChange)} last session`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-            )}
           </div>
 
           {elo && elo.history.length >= 2 && (
