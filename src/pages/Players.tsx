@@ -125,23 +125,26 @@ export function Players() {
               <Avatar name={p.name} photo={p.photo} size={72} />
               <div className="mt-2 w-full truncate font-semibold">{p.name}</div>
               {p.nickname && <div className="w-full truncate text-xs text-mute">“{p.nickname}”</div>}
-              {out ? (
-                <div className="mt-2 text-xs text-mute">No stats</div>
-              ) : (
-                <div className="mt-2 flex gap-3 text-xs text-mute tabular">
-                  <span>
-                    <span className="font-semibold text-ink">{s.matches}</span> played
-                  </span>
-                  {s.matches > 0 &&
-                    (sort === "elo" ? (
-                      <span>
-                        <span className="font-semibold text-accent">{Math.round(elo)}</span> Elo
-                      </span>
-                    ) : (
-                      <span>
-                        <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
-                      </span>
-                    ))}
+              {/* Only the stat being sorted by; sorting by name or newest shows none. */}
+              {(sort === "matches" || sort === "elo" || sort === "rate") && (
+                <div className="mt-2 text-xs text-mute tabular">
+                  {out ? (
+                    "No stats"
+                  ) : sort === "matches" ? (
+                    <>
+                      <span className="font-semibold text-accent">{s.matches}</span> played
+                    </>
+                  ) : s.matches === 0 ? (
+                    "No matches yet"
+                  ) : sort === "elo" ? (
+                    <>
+                      <span className="font-semibold text-accent">{Math.round(elo)}</span> Elo
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-accent">{pct(winRate(s))}</span> won
+                    </>
+                  )}
                 </div>
               )}
             </Link>
