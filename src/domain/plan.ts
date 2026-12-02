@@ -6,6 +6,8 @@ export interface PlanInput {
   entrants: number;
   courts: number;
   groupCount?: number;
+  /** Teams per group, when they aren't dealt out evenly. */
+  groupSizes?: number[];
   advancePerGroup?: number;
   playoffs?: "none" | "A" | "AB";
   thirdPlace?: boolean;
@@ -53,7 +55,7 @@ export function estimate(input: PlanInput): Plan {
   }
   if (input.format !== "groups") return {};
 
-  const sizes = groupSizes(input.entrants, Math.max(1, input.groupCount ?? 1));
+  const sizes = input.groupSizes ?? groupSizes(input.entrants, Math.max(1, input.groupCount ?? 1));
   const capacity = Math.min(courts, sizes.reduce((s, n) => s + Math.floor(n / 2), 0));
   const groupRounds = capacity ? Math.ceil(sizes.reduce((s, n) => s + pairs(n), 0) / capacity) : 0;
   if (!input.playoffs || input.playoffs === "none") return { groupRounds, groupSizes: sizes };
@@ -123,11 +125,13 @@ export function timing(booking: Booking, playoffRounds: number): Timing {
 /** For a groups tournament with a booking: when its playoffs have to start. */
 export function playoffTiming(t: Tournament): Timing | undefined {
   if (!t.booking || t.format !== "groups" || t.noPlayoffs) return undefined;
+  const teams = t.teams.filter((tm) => !tm.withdrawn);
   const plan = estimate({
     format: t.format,
-    entrants: t.teams.filter((tm) => !tm.withdrawn).length,
+    entrants: teams.length,
     courts: t.courts.length,
     groupCount: t.groupCount,
+    groupSizes: Array.from({ length: t.groupCount ?? 1 }, (_, g) => teams.filter((tm) => tm.group === g).length),
     advancePerGroup: t.advancePerGroup,
     playoffs: t.playoffB ? "AB" : "A",
     thirdPlace: t.thirdPlace,

@@ -19,6 +19,7 @@ import {
   setResult,
   startKnockout,
   swapPlayers,
+  swapTeams,
   winners,
   withdrawTeam,
 } from "./tournament";
@@ -101,6 +102,45 @@ describe("swapping players by hand", () => {
 
     const scored = setResult(t, m1!.id, { a: 13, b: 11 });
     expect(swapPlayers(scored, m1!.a[0], m2!.a[0])).toBe(scored);
+  });
+});
+
+describe("swapping teams by hand", () => {
+  const groups = (rng = seeded(31)) =>
+    createTournament(base({ format: "groups", players: players(16), groupCount: 2, groups: [0, 0, 0, 0, 1, 1, 1, 1], courts: ["1", "2", "3"] }), rng);
+
+  it("puts teams in the groups chosen at setup", () => {
+    expect(groups().teams.map((tm) => tm.group)).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  });
+
+  it("swaps within a group, also with a team sitting out, but not across groups", () => {
+    const t = groups();
+    const group = (id: string | undefined) => t.teams.find((tm) => tm.id === id)!.group;
+    const bye = t.rounds[0]!.byes[0]!;
+    const m = roundMatches(t, 0).find((x) => group(x.teamA) === group(bye))!;
+    const swapped = swapTeams(t, bye, m.teamA!);
+    expect(swapped.rounds[0]!.byes).toContain(m.teamA);
+    expect(swapped.rounds[0]!.byes).not.toContain(bye);
+    const n = roundMatches(swapped, 0).find((x) => x.id === m.id)!;
+    expect(n.teamA).toBe(bye);
+    expect(n.a).toEqual(t.teams.find((tm) => tm.id === bye)!.memberIds);
+
+    const across = roundMatches(t, 0).find((x) => group(x.teamA) !== group(m.teamA))!;
+    expect(swapTeams(t, m.teamA!, across.teamA!)).toBe(t);
+    const scored = setResult(t, m.id, { a: 13, b: 11 });
+    expect(swapTeams(scored, bye, m.teamA!)).toBe(scored);
+  });
+
+  it("won't set up a round-robin match that has already been played", () => {
+    const rng = seeded(32);
+    let t = createTournament(base({ format: "teams", players: players(8), courts: ["1", "2"] }), rng);
+    t = nextRound(playRound(t), rng);
+    // 4 teams, so round 2 crosses round 1. Swapping the right two teams would replay round 1.
+    const [n1, n2] = roundMatches(t, 1);
+    const met = (x: string, y: string) => roundMatches(t, 0).some((m) => [m.teamA, m.teamB].includes(x) && [m.teamA, m.teamB].includes(y));
+    const y = met(n1!.teamA!, n2!.teamA!) ? n2!.teamA! : n2!.teamB!;
+    expect(swapTeams(t, n1!.teamB!, y)).toBe(t);
+    expect(swapTeams(t, n1!.teamA!, n1!.teamB!)).not.toBe(t);
   });
 });
 
