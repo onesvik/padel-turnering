@@ -29,11 +29,16 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-const signed = (n: number) => (n > 0 ? `▲ +${n}` : n < 0 ? `▼ −${-n}` : "±0");
+/** A change as ▲ 12 (up), ▼ 12 (down) or – (none); the triangle carries the direction, so it isn't colour alone. */
+export function Delta({ n }: { n: number }) {
+  if (n === 0) return <span className="text-mute">–</span>;
+  return <span className={n > 0 ? "text-up" : "text-down"}>{`${n > 0 ? "▲" : "▼"} ${Math.abs(n)}`}</span>;
+}
+const spoken = (n: number) => (n > 0 ? `up ${n}` : n < 0 ? `down ${-n}` : "no change");
 
 /**
  * Rating after every match, oldest left, starting from where the first match began. Marks the
- * peak and shades the latest session with its change. One series, so no legend; tap or hover
+ * peak; the latest session's change sits in the corner. One series, so no legend; tap or hover
  * anywhere for that match.
  */
 export function EloChart({ history, names }: { history: EloStep[]; names: ReadonlyMap<Id, string> }) {
@@ -78,15 +83,23 @@ export function EloChart({ history, names }: { history: EloStep[]; names: Readon
             ) : (
               <>
                 <span className="font-semibold text-ink">{Math.round(values[active]!)}</span>
-                {step
-                  ? ` · ${signed(Math.round(step.after - step.before))} · ${formatDate(step.date)} · ${names.get(step.tournamentId) ?? ""}`
-                  : " · start"}
+                {step ? (
+                  <>
+                    {" · "}
+                    <Delta n={Math.round(step.after - step.before)} />
+                    {` · ${formatDate(step.date)} · ${names.get(step.tournamentId) ?? ""}`}
+                  </>
+                ) : (
+                  " · start"
+                )}
               </>
             )}
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-sm font-semibold tabular">{signed(sessionChange)}</div>
+          <div className="text-sm font-semibold tabular">
+            <Delta n={sessionChange} />
+          </div>
           <div className="text-xs text-mute">last session</div>
         </div>
       </div>
@@ -97,14 +110,11 @@ export function EloChart({ history, names }: { history: EloStep[]; names: Readon
             height={h}
             className="touch-pan-y text-accent"
             role="img"
-            aria-label={`Elo from ${Math.round(values[0]!)} to ${Math.round(values.at(-1)!)}, peak ${Math.round(hi)}, ${signed(sessionChange)} in the last session`}
+            aria-label={`Elo from ${Math.round(values[0]!)} to ${Math.round(values.at(-1)!)}, peak ${Math.round(hi)}, ${spoken(sessionChange)} in the last session`}
             onPointerMove={(e) => pick(e.clientX, e.currentTarget)}
             onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setActive(undefined)}
           >
-            {/* The latest session, shaded; its change is in the corner above. */}
-            <rect x={x(sessionStart)} y={pad.top} width={x(values.length - 1) - x(sessionStart)} height={plotH} fill="currentColor" opacity={0.1} rx={4} />
-
             {ys.map((v) => (
               <g key={v}>
                 <line x1={pad.left} x2={width - pad.right} y1={y(v)} y2={y(v)} className="stroke-line" />

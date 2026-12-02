@@ -146,7 +146,7 @@ export function PlayerProfile() {
                       key={i}
                       title={o}
                       className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
-                        o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-ink/15 text-ink" : "text-mute ring-1 ring-line"
+                        o === "won" ? "bg-up text-page" : o === "lost" ? "bg-down text-page" : "text-mute ring-1 ring-line"
                       }`}
                     >
                       {o === "won" ? "W" : o === "lost" ? "L" : "D"}
