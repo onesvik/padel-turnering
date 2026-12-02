@@ -26,7 +26,7 @@ const sections: { title: string; items: [string, ReactNode][] }[] = [
     title: "Elo",
     items: [
       ["Elo", "Rating that follows you between tournaments. Everyone starts at 1000."],
-      ["Change", "Big wins and wins against stronger teams give more. Close losses and losses to stronger teams cost less. Your partner gets the same."],
+      ["Change", "Big wins and wins against stronger teams give more. Close losses and losses to stronger teams cost less."],
       ["Zero-sum", "What your team gains, the other team loses. The club average stays around 1000."],
       ["Peak", "Your highest rating ever."],
       [
