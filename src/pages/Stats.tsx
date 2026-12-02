@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
@@ -106,8 +106,8 @@ export function Stats() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.p.name}</span>
                     <span className="block text-xs text-mute tabular">
-                      {plural(r.s.matches, "match", "matches")} · {plural(r.s.tournaments, "event")}
-                      {r.s.titles ? ` · ${plural(r.s.titles, "title")}` : ""}
+                      {plural(r.s.matches, "match", "matches")} Â· {plural(r.s.tournaments, "session")}
+                      {r.s.titles ? ` Â· ${plural(r.s.titles, "title")}` : ""}
                     </span>
                   </span>
                   <span className="font-display text-2xl font-extrabold text-accent tabular">
@@ -145,14 +145,14 @@ export function Stats() {
                     <>
                       <div className="mt-1 font-display text-4xl font-extrabold tabular">
                         {h.against.aWon}
-                        <span className="text-mute">–</span>
+                        <span className="text-mute">â€“</span>
                         {h.against.bWon}
                       </div>
                       <div className="text-xs text-mute">
                         {h.against.aWon === h.against.bWon
                           ? "Level"
                           : `${nameOf(h.against.aWon > h.against.bWon ? a : b)} leads`}
-                        {h.against.drawn ? ` · ${h.against.drawn} drawn` : ""}
+                        {h.against.drawn ? ` Â· ${h.against.drawn} drawn` : ""}
                       </div>
                     </>
                   ) : (
@@ -211,7 +211,7 @@ function PlayerPick({ value, players, onChange }: { value: Id; players: readonly
       <Sheet open={open} onClose={close} title="Pick player">
         <TextInput type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
         <div className="mt-3 divide-y divide-line">
-          {shown.length === 0 && <div className="py-3 text-sm text-mute">No one called “{query.trim()}”.</div>}
+          {shown.length === 0 && <div className="py-3 text-sm text-mute">No one called â€œ{query.trim()}â€.</div>}
           {shown.map((p) => (
             <button
               key={p.id}
@@ -225,7 +225,7 @@ function PlayerPick({ value, players, onChange }: { value: Id; players: readonly
               <Avatar name={p.name} photo={p.photo} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{p.name}</span>
-                {p.nickname && <span className="block truncate text-xs text-mute">“{p.nickname}”</span>}
+                {p.nickname && <span className="block truncate text-xs text-mute">â€œ{p.nickname}â€</span>}
               </span>
               {p.id === value && <Icon name="check" className="size-5 shrink-0" />}
             </button>
@@ -263,7 +263,7 @@ function TournamentWinners({ tournaments, players }: { tournaments: readonly Tou
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{won.map((p) => p.name).join(" & ")}</span>
               <span className="block truncate text-xs text-mute">
-                {t.name} · {formatDate(t.date)}
+                {t.name} Â· {formatDate(t.date)}
               </span>
             </span>
             <Icon name="trophy" className="size-4 shrink-0 text-accent" />
