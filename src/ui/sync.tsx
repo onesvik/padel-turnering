@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { checkCode, clubName, connect, skipClub, type SyncState, useConnectedClub, useSyncNotice, useSyncState } from "../data/sync";
-import { Button, TextInput } from "./kit";
+import { Button, IconButton, TextInput } from "./kit";
 import { CourtLogo } from "./logo";
+import { setTheme, shownTheme } from "./theme";
 
 /** Code entry shared by the club screen and Settings: checks the code, confirms a club switch, connects. */
 export function useJoinClub(onJoined?: () => void) {
@@ -68,8 +69,20 @@ export function ClubCodeForm({ join }: { join: ReturnType<typeof useJoinClub> })
 /** First screen until this device has a club (or chose to stay local). */
 export function ClubGate() {
   const join = useJoinClub();
+  const [theme, setShown] = useState(shownTheme);
+  const flip = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setShown(next);
+  };
   return (
-    <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
+    <div className="relative mx-auto grid min-h-dvh max-w-md place-items-center px-4 pt-safe pb-safe">
+      <IconButton
+        icon={theme === "dark" ? "sun" : "moon"}
+        label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        onClick={flip}
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4"
+      />
       <div className="w-full animate-rise">
         <h1 className="mb-8">
           <CourtLogo />

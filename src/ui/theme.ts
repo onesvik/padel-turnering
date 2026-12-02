@@ -16,6 +16,13 @@ export function applyTheme(theme: Theme = getTheme()) {
   else document.documentElement.dataset.theme = theme;
 }
 
+/** The theme on screen right now: "auto" resolved against the system setting. */
+export const shownTheme = (): "light" | "dark" => {
+  const t = getTheme();
+  if (t !== "auto") return t;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+};
+
 export function setTheme(theme: Theme) {
   try {
     localStorage.setItem(key, theme);
