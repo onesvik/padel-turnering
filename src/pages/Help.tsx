@@ -6,7 +6,7 @@ const sections: { title: string; items: [string, string][] }[] = [
     title: "Formats",
     items: [
       ["Americano", "New partner every round. You play with and against as many different people as possible, ranked individually."],
-      ["Mexicano", "New partner every round, and from round 2 you play with and against people near you in the standings (1st and 4th vs 2nd and 3rd)."],
+      ["Mexicano", "New partner every round, and from round 2 you play with and against people near you in the standings."],
       ["Team Americano", "Fixed partners, everyone plays everyone."],
       ["Team Mexicano", "Fixed partners. From round 2 you meet teams near you in the standings."],
       ["Groups + playoffs", "Round robin in groups, then A and B playoffs."],
