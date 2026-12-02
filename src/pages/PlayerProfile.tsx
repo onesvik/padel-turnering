@@ -60,6 +60,23 @@ export function PlayerProfile() {
     );
   };
 
+  const personCard = (label: string, r: Relation | undefined) => (
+    <Card className="flex flex-col items-center px-1.5 py-3 text-center">
+      {r ? (
+        <>
+          <Avatar name={r.name} photo={photoOf(r.key)} size={30} />
+          <div className="mt-1 w-full truncate text-sm leading-tight font-semibold" title={r.name}>
+            {r.name.trim().split(/\s+/)[0]}
+          </div>
+          <div className="text-xs text-mute tabular">{pct(winRate(r))}</div>
+        </>
+      ) : (
+        <div className="font-display text-3xl leading-none font-extrabold">–</div>
+      )}
+      <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">{label}</div>
+    </Card>
+  );
+
   return (
     <>
       <PageHeader back title="" actions={<IconButton icon="settings" label="Player settings" onClick={() => navigate(`/players/${player.id}/edit`)} />} />
@@ -112,27 +129,17 @@ export function PlayerProfile() {
             </Empty>
           ) : (
             <>
-              <div className="mb-7 grid grid-cols-3 gap-2">
-                <Card className="px-2 py-3 text-center">
+              <div className="mb-7 grid grid-cols-4 gap-2">
+                <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Sessions</div>
+                  <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
-                <Card className="px-2 py-3 text-center">
+                <Card className="flex flex-col justify-center px-1.5 py-3 text-center">
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{pct(winRate(s))}</div>
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Win rate</div>
+                  <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Win rate</div>
                 </Card>
-                <Card className="flex flex-col items-center px-2 py-3 text-center">
-                  {best ? (
-                    <>
-                      <Avatar name={best.name} photo={photoOf(best.key)} size={30} />
-                      <div className="mt-1 w-full truncate text-sm leading-tight font-semibold">{best.name}</div>
-                      <div className="text-xs text-mute tabular">{pct(winRate(best))}</div>
-                    </>
-                  ) : (
-                    <div className="font-display text-3xl leading-none font-extrabold">–</div>
-                  )}
-                  <div className="mt-1 text-[10px] font-bold tracking-widest text-mute uppercase">Best partner</div>
-                </Card>
+                {personCard("Best friend", best)}
+                {personCard("Nemesis", nemesis)}
               </div>
 
               <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
@@ -149,31 +156,12 @@ export function PlayerProfile() {
                     </span>
                   ))}
                 </div>
-                <p className="mt-2 text-sm text-mute tabular">
-                  {s.won} won · {s.drawn > 0 ? `${s.drawn} drawn · ` : ""}
-                  {s.lost} lost · {(s.pointsFor / s.matches).toFixed(1)} points per match
-                </p>
               </Section>
 
               {s.history.length > 1 && (
                 <Section title="Trend">
                   <WinTrend history={s.history} />
                 </Section>
-              )}
-
-              {nemesis && (
-                <div className="mb-7">
-                  <Card className="p-3.5">
-                    <div className="text-[10px] font-bold tracking-widest text-ink uppercase">Toughest opponent</div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <Avatar name={nemesis.name} photo={photoOf(nemesis.key)} size={32} />
-                      <span className="truncate font-semibold">{nemesis.name}</span>
-                    </div>
-                    <div className="mt-1 text-xs text-mute">
-                      {pct(winRate(nemesis))} won in {plural(nemesis.matches, "match", "matches")}
-                    </div>
-                  </Card>
-                </div>
               )}
 
               {s.partners.length > 0 && (
