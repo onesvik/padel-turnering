@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
-import { headToHead, playerStats, winRate } from "../domain/stats";
+import { headToHead, playerStats, sharedPlaces, winRate } from "../domain/stats";
 import { departmentKey, departments, type Id, isLeftOut } from "../domain/types";
 import { useRatings } from "../ui/elo";
 import { Card, Empty, PageHeader, Picker, pct, plural, Section, Segmented } from "../ui/kit";
@@ -50,6 +50,11 @@ export function Stats() {
   // The department filter narrows the leaderboard only; head-to-head still lists everyone.
   const board = dept ? rows.filter((r) => departmentKey(r.p.department) === dept) : rows;
   const fadeFew = ranked && board.some((r) => r.s.matches >= minMatches);
+  // Equal values as shown (rounded Elo, whole percent) share a place, never across the match minimum.
+  const places = sharedPlaces(board, (r) => {
+    const shown = sort === "elo" ? Math.round(r.elo) : sort === "sessions" ? r.s.tournaments : Math.round(value(r) * 100);
+    return ranked ? `${r.s.matches >= minMatches}:${shown}` : shown;
+  });
   const h = a && b && a !== b ? headToHead(a, b, tournaments) : undefined;
   const nameOf = (id: Id) => players.find((p) => p.id === id)?.name ?? "";
 
@@ -94,7 +99,7 @@ export function Stats() {
               {board.length === 0 && <div className="py-3 text-sm text-mute">Nobody in this department has played yet.</div>}
               {board.map((r, i) => (
                 <Link key={r.p.id} to={`/players/${r.p.id}`} className={`flex items-center gap-3 py-2.5 ${fadeFew && r.s.matches < minMatches ? "opacity-60" : ""}`}>
-                  <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{i + 1}</span>
+                  <span className="w-6 text-center font-display text-lg font-extrabold text-mute tabular">{places[i]}</span>
                   <Avatar name={r.p.name} photo={r.p.photo} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.p.name}</span>

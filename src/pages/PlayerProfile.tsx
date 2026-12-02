@@ -35,7 +35,8 @@ export function PlayerProfile() {
     .map((p) => ratings.get(p.id))
     .filter((r) => r && r.matches > 0)
     .sort((x, y) => y!.rating - x!.rating);
-  const rank = elo && elo.matches > 0 ? rated.indexOf(elo) + 1 : undefined;
+  // Ratings are shown rounded, so equal shown ratings share a place.
+  const rank = elo && elo.matches > 0 ? rated.filter((r) => Math.round(r!.rating) > Math.round(elo.rating)).length + 1 : undefined;
 
   const relationRow = (r: Relation) => {
     const saved = players.some((p) => p.id === r.key);

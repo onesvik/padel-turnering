@@ -172,7 +172,14 @@ export function playerStats(playerId: Id, tournaments: readonly Tournament[], hi
   return stats;
 }
 
-export const winRate = (r: { matches: number; won: number }) => (r.matches ? r.won / r.matches : 0);
+/** Places for an already sorted list, where equal keys share a place: 1010, 1010, 1000 → 1, 1, 3. */
+export function sharedPlaces<T>(sorted: readonly T[], key: (x: T) => number | string): number[] {
+  const places: number[] = [];
+  sorted.forEach((x, i) => places.push(i > 0 && key(x) === key(sorted[i - 1]!) ? places[i - 1]! : i + 1));
+  return places;
+}
+
+export const winRate =(r: { matches: number; won: number }) => (r.matches ? r.won / r.matches : 0);
 
 /**
  * Highest ("best") or lowest ("worst") win rate among those met at least `min` times. A tie goes

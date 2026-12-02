@@ -3,7 +3,7 @@ import { estimate, timing } from "./plan";
 import { buildBracket, seeded } from "./schedule";
 import { outcome, resultFromSets, validate } from "./scoring";
 import { individualStandings, teamStandings } from "./standings";
-import { headToHead, playerStats } from "./stats";
+import { headToHead, playerStats, sharedPlaces } from "./stats";
 import {
   addParticipant,
   champion,
@@ -54,6 +54,13 @@ function playRoundRobin(t: Tournament, rng: () => number): Tournament {
 }
 
 const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("shared places", () => {
+  it("gives equal values the same place and skips the next", () => {
+    expect(sharedPlaces([1010, 1010, 1000], (x) => x)).toEqual([1, 1, 3]);
+    expect(sharedPlaces([5, 4, 4, 4, 3], (x) => x)).toEqual([1, 2, 2, 2, 5]);
+  });
+});
 
 describe("swapping players by hand", () => {
   it("swaps across courts and with someone sitting out, but leaves scored courts alone", () => {
