@@ -19,6 +19,7 @@ import {
   setResult,
   startKnockout,
   swapPlayers,
+  winners,
   withdrawTeam,
 } from "./tournament";
 import type { Match, Tournament } from "./types";
@@ -54,6 +55,17 @@ function playRoundRobin(t: Tournament, rng: () => number): Tournament {
 }
 
 const pairKey = (x: string, y: string) => [x, y].sort().join("|");
+
+describe("winners", () => {
+  it("is the top player in Americano and both partners in team formats", () => {
+    const rng = seeded(4);
+    const solo = playRound(createTournament(base({}), rng));
+    expect(winners(solo).map((p) => p.id)).toEqual([individualStandings(solo)[0]!.id]);
+    const teams = playRound(createTournament(base({ format: "teams" }), rng));
+    expect(winners(teams)).toHaveLength(2);
+    expect(winners(createTournament(base({}), rng))).toEqual([]);
+  });
+});
 
 describe("shared places", () => {
   it("gives equal values the same place and skips the next", () => {

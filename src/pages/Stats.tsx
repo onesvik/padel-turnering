@@ -3,7 +3,9 @@ import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
 import { headToHead, playerStats, sharedPlaces, winRate } from "../domain/stats";
-import { departmentKey, departments, type Id, isLeftOut, type Player } from "../domain/types";
+import { winners } from "../domain/tournament";
+import { departmentKey, departments, type Id, isLeftOut, type Player, type Tournament } from "../domain/types";
+import { formatDate } from "../ui/formats";
 import { useRatings } from "../ui/elo";
 import { Card, Empty, Icon, PageHeader, Picker, pct, plural, Section, Segmented, Sheet, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
@@ -173,6 +175,8 @@ export function Stats() {
               </div>
             )}
           </Section>
+
+          <TournamentWinners tournaments={tournaments} players={everyone} />
         </>
       )}
     </>
@@ -229,5 +233,48 @@ function PlayerPick({ value, players, onChange }: { value: Id; players: readonly
         </div>
       </Sheet>
     </>
+  );
+}
+
+/** Finished tournaments, newest first, with who won each. */
+function TournamentWinners({ tournaments, players }: { tournaments: readonly Tournament[]; players: readonly Player[] }) {
+  const [all, setAll] = useState(false);
+  const list = tournaments
+    .filter((t) => t.status === "finished")
+    .map((t) => ({ t, won: winners(t) }))
+    .filter((r) => r.won.length > 0)
+    .sort((x, y) => y.t.date.localeCompare(x.t.date) || y.t.createdAt - x.t.createdAt);
+  if (list.length === 0) return null;
+  const limit = 10;
+  const photo = (playerId?: Id) => players.find((p) => p.id === playerId)?.photo;
+
+  return (
+    <Section title="Tournament winners">
+      <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">
+        {(all ? list : list.slice(0, limit)).map(({ t, won }) => (
+          <Link key={t.id} to={`/t/${t.id}`} className="flex items-center gap-3 py-2.5">
+            <div className="flex shrink-0 -space-x-3">
+              {won.map((p) => (
+                <span key={p.id} className="rounded-full ring-2 ring-surface">
+                  <Avatar name={p.name} photo={photo(p.playerId)} size={36} />
+                </span>
+              ))}
+            </div>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">{won.map((p) => p.name).join(" & ")}</span>
+              <span className="block truncate text-xs text-mute">
+                {t.name} · {formatDate(t.date)}
+              </span>
+            </span>
+            <Icon name="trophy" className="size-4 shrink-0 text-accent" />
+          </Link>
+        ))}
+      </div>
+      {list.length > limit && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-sm font-semibold text-accent">
+          {all ? "Show fewer" : `Show all ${list.length}`}
+        </button>
+      )}
+    </Section>
   );
 }

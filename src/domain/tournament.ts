@@ -198,6 +198,18 @@ export function playoffWinner(t: Tournament, p: Playoff): Id | undefined {
 /** Winner of the A playoff. */
 export const champion = (t: Tournament) => playoffWinner(t, "A");
 
+/** Who won: the playoff champions, the top team, or the top player; empty if nobody has played. */
+export function winners(t: Tournament): Participant[] {
+  const members = (teamId: Id | undefined) => (team(t, teamId)?.memberIds ?? []).flatMap((id) => participant(t, id) ?? []);
+  if (t.format === "groups") return members(champion(t));
+  if (isTeamFormat(t.format)) {
+    const top = teamStandings(t)[0];
+    return top?.played ? members(top.id) : [];
+  }
+  const top = individualStandings(t)[0];
+  return top?.played ? [participant(t, top.id)].flatMap((p) => p ?? []) : [];
+}
+
 /** Semi-finals actually played (not byes) in a playoff. */
 function semis(t: Tournament, p: Playoff): Match[] {
   const b = bracketOf(t, p);
