@@ -164,18 +164,23 @@ export function SyncNotice() {
   );
 }
 
-/** Small status dot in the corner, linking to Settings. Hidden when sync is off. */
-export function SyncBadge() {
+/**
+ * Shown only when the club sync is in trouble (offline, or the server said no), floating above
+ * the tab bar and linking to Settings. When all is well there's nothing to see.
+ */
+export function SyncBadge({ aboveTabs }: { aboveTabs: boolean }) {
   const s = useSyncState();
-  if (s.status === "off") return null;
+  if (s.status !== "offline" && s.status !== "error") return null;
   return (
     <Link
       to="/settings"
+      role="status"
       title={syncLabel(s)}
-      aria-label={syncLabel(s)}
-      className="fixed top-2 right-2 z-40 grid size-6 place-items-center rounded-full pt-safe"
+      style={{ bottom: `calc(env(safe-area-inset-bottom) + ${aboveTabs ? 5 : 1}rem)` }}
+      className="fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-loss whitespace-nowrap px-3.5 py-1.5 text-xs font-bold text-page shadow-lg"
     >
-      <SyncDot />
+      <span className="size-2 rounded-full bg-page" />
+      {s.status === "offline" ? "Offline · changes sync later" : "Not syncing · tap for details"}
     </Link>
   );
 }

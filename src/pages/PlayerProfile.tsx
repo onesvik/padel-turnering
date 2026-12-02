@@ -8,7 +8,6 @@ import { EloChart } from "../ui/elo-chart";
 import { formatDate } from "../ui/formats";
 import { Card, Empty, IconButton, PageHeader, pct, plural, Section } from "../ui/kit";
 import { Avatar } from "../ui/people";
-import { WinTrend } from "../ui/trend";
 
 export function PlayerProfile() {
   const { id } = useParams();
@@ -24,8 +23,8 @@ export function PlayerProfile() {
   const out = isLeftOut(player);
   const hidden = new Set(players.filter(isLeftOut).map((p) => p.id));
   const s = playerStats(player.id, tournaments, hidden);
-  const best = standout(s.partners, "best");
-  const nemesis = standout(s.opponents, "worst");
+  const duo = standout(s.partners, "best");
+  const kryptonite = standout(s.opponents, "worst");
   const photoOf = (key: string) => players.find((p) => p.id === key)?.photo;
   const recent = s.form.slice(-10);
 
@@ -69,13 +68,47 @@ export function PlayerProfile() {
           <div className="mt-1 w-full truncate text-sm leading-tight font-semibold" title={r.name}>
             {r.name.trim().split(/\s+/)[0]}
           </div>
-          <div className="text-xs text-mute tabular">{pct(winRate(r))}</div>
+          <div className="text-xs text-mute tabular">
+            {r.won}–{r.lost}
+          </div>
         </>
       ) : (
         <div className="font-display text-3xl leading-none font-extrabold">–</div>
       )}
       <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">{label}</div>
     </Card>
+  );
+
+  const info = (
+    <Section title="Player info">
+      <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line text-sm">
+        {[
+          { label: "Department", value: player.department },
+          { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
+          { label: "Side", value: player.side && `${player.side === "left" ? "Left" : "Right"} side` },
+          { label: "Racket", value: racketLabel(player.racket) },
+          {
+            label: "Email",
+            value: player.email && (
+              <a href={`mailto:${player.email}`} className="text-accent">
+                {player.email}
+              </a>
+            ),
+          },
+          {
+            label: "Member since",
+            value: new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
+          },
+        ]
+          .filter((row) => row.value)
+          .map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-mute">{row.label}</span>
+              <span className="min-w-0 truncate text-right font-semibold">{row.value}</span>
+            </div>
+          ))}
+      </div>
+    </Section>
   );
 
   return (
@@ -135,8 +168,8 @@ export function PlayerProfile() {
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
                   <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
-                {personCard("Best friend", best)}
-                {personCard("Nemesis", nemesis)}
+                {personCard("Dynamic duo", duo)}
+                {personCard("Kryptonite", kryptonite)}
               </div>
 
               <Section title="Form" aside={<span className="text-xs text-mute">Last {plural(recent.length, "match", "matches")}</span>}>
@@ -146,7 +179,7 @@ export function PlayerProfile() {
                       key={i}
                       title={o}
                       className={`grid size-8 place-items-center rounded-lg font-display text-base font-extrabold ${
-                        o === "won" ? "bg-ball text-ball-ink" : o === "lost" ? "bg-ink/15 text-ink" : "text-mute ring-1 ring-line"
+                        o === "won" ? "bg-up text-page" : o === "lost" ? "bg-down text-page" : "text-mute ring-1 ring-line"
                       }`}
                     >
                       {o === "won" ? "W" : o === "lost" ? "L" : "D"}
@@ -155,11 +188,7 @@ export function PlayerProfile() {
                 </div>
               </Section>
 
-              {s.history.length > 1 && (
-                <Section title="Trend">
-                  <WinTrend history={s.history} />
-                </Section>
-              )}
+              {info}
 
               {s.partners.length > 0 && (
                 <Section title="Partners" aside={<span className="text-xs text-mute">W–L</span>}>
@@ -194,35 +223,7 @@ export function PlayerProfile() {
         </>
       )}
 
-      <Section title="Player info">
-        <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line text-sm">
-          {[
-            { label: "Department", value: player.department },
-            { label: "Plays", value: player.hand && `${player.hand === "left" ? "Left" : "Right"}-handed` },
-            { label: "Side", value: player.side && `${player.side === "left" ? "Left" : "Right"} side` },
-            { label: "Racket", value: racketLabel(player.racket) },
-            {
-              label: "Email",
-              value: player.email && (
-                <a href={`mailto:${player.email}`} className="text-accent">
-                  {player.email}
-                </a>
-              ),
-            },
-            {
-              label: "Member since",
-              value: new Date(player.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }),
-            },
-          ]
-            .filter((row) => row.value)
-            .map((row) => (
-              <div key={row.label} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-mute">{row.label}</span>
-                <span className="min-w-0 truncate text-right font-semibold">{row.value}</span>
-              </div>
-            ))}
-        </div>
-      </Section>
+      {(out || s.matches === 0) && info}
     </>
   );
 }

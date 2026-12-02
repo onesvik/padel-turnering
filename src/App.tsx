@@ -5,6 +5,7 @@ import { PlayerEdit } from "./pages/PlayerEdit";
 import { PlayerProfile } from "./pages/PlayerProfile";
 import { Players } from "./pages/Players";
 import { Settings } from "./pages/Settings";
+import { Help } from "./pages/Help";
 import { Stats } from "./pages/Stats";
 import { TournamentView } from "./pages/TournamentView";
 import { TvView } from "./pages/TvView";
@@ -34,7 +35,7 @@ export function App() {
   }
   return (
     <div className="relative mx-auto min-h-dvh max-w-2xl px-4">
-      <SyncBadge />
+      <SyncBadge aboveTabs={showTabs} />
       <SyncNotice />
       <main className={showTabs ? "pb-28" : "pb-10"}>
         <Routes>
@@ -49,6 +50,7 @@ export function App() {
           <Route path="/groups/:id" element={<GroupEdit />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/help" element={<Help />} />
           <Route path="*" element={<Tournaments />} />
         </Routes>
       </main>

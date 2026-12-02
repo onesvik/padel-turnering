@@ -42,6 +42,23 @@ forventet = 1 / (1 + 10^((motstandere − lag) / 400))
 
 Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn.
 
+## Statistikk
+
+**Profilen** til hver spiller viser:
+
+- **Elo** og plassering i klubben, med en graf over utviklingen og høyeste rating (peak).
+- **Sessions:** hvor mange turneringer du har spilt.
+- **Dynamic duo:** makkeren du har best saldo med (seire minus tap).
+- **Kryptonite:** motstanderen du har dårligst saldo mot. Står tom hvis ingen har slått deg oftere enn du har slått dem.
+- **Form:** de 10 siste kampene, W for seier, L for tap og D for uavgjort.
+- **Partners og Opponents:** seire og tap med og mot hver spiller.
+
+**Stats** viser:
+
+- **Leaderboard:** rangert etter Elo, Win % (andel seire), Sessions eller Points % (andel av poengene du har vunnet). På Win % og Points % havner de med færre enn 5 kamper nederst.
+- **Head to head:** to spillere mot hverandre, og hvor ofte de vinner sammen.
+- **Tournament winners:** vinnerne av alle ferdige turneringer.
+
 Hvis du ikke vil være med, huker du av for **Leave out of Elo and stats** i spillerinnstillingene. Da er du ute fra og med den dagen.
 
 ## Klubb
