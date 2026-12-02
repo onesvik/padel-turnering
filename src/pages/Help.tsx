@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { PageHeader, Section } from "../ui/kit";
 
 /** Short definitions of the terms in the app. Only what isn't obvious from the screen itself. */
-const sections: { title: string; items: [string, string][] }[] = [
+const sections: { title: string; items: [string, ReactNode][] }[] = [
   {
     title: "Formats",
     items: [
-      ["Americano", "New partner every round. You play with and against as many different people as possible, ranked individually."],
+      ["Americano", "New partner every round. You play with and against as many different people as possible."],
       ["Mexicano", "New partner every round, and from round 2 you play with and against people near you in the standings."],
       ["Team Americano", "Fixed partners, everyone plays everyone."],
       ["Team Mexicano", "Fixed partners. From round 2 you meet teams near you in the standings."],
@@ -26,7 +27,18 @@ const sections: { title: string; items: [string, string][] }[] = [
     items: [
       ["Elo", "Rating that follows you between tournaments. Everyone starts at 1000."],
       ["Change", "Bigger for big wins and wins against stronger teams. Your partner gets the same."],
+      ["Zero-sum", "What your team gains, the other team loses. The club average stays around 1000."],
       ["Peak", "Your highest rating ever."],
+      [
+        "Formula",
+        <>
+          <code className="my-1.5 block rounded-lg bg-page/60 px-3 py-2 overflow-x-auto font-mono text-[11px] leading-relaxed whitespace-pre text-ink">
+            {"change   = 40 × (1 + margin)\n           × (result − expected)\nexpected = 1 / (1 + 10^((them − us) / 400))"}
+          </code>
+          Margin runs from 0 (level) to 1 (won everything). Result is 1 for a win, 0.5 for a draw, 0 for a loss. Us and them are each
+          team's average rating.
+        </>,
+      ],
     ],
   },
   {

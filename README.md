@@ -40,7 +40,7 @@ forventet = 1 / (1 + 10^((motstandere − lag) / 400))
 - **resultat:** 1 for seier, 0,5 for uavgjort og 0 for tap.
 - **forventet:** sjansen for at laget vinner, regnet ut fra snittet av ratingene til spillerne på hvert lag.
 
-Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn.
+Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn. Det laget ditt vinner, taper det andre laget, så snittet i klubben holder seg rundt 1000.
 
 ## Statistikk
 
