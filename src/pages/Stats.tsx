@@ -106,7 +106,7 @@ export function Stats() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{r.p.name}</span>
                     <span className="block text-xs text-mute tabular">
-                      {plural(r.s.matches, "match", "matches")} · {plural(r.s.tournaments, "event")}
+                      {plural(r.s.matches, "match", "matches")} · {plural(r.s.tournaments, "session")}
                       {r.s.titles ? ` · ${plural(r.s.titles, "title")}` : ""}
                     </span>
                   </span>

@@ -18,8 +18,8 @@ Velg format, poengtelling, baner og spillere. Trykk på en bane for å føre res
 
 I Americano og Mexicano kan du trykke **Swap** på runden for å bytte spillere selv, også med de som sitter over. Baner som har fått resultat, låses.
 
-- **Americano / Mexicano:** du får ny makker hver runde, og alle rangeres hver for seg.
-- **Team Americano / Team Mexicano:** du spiller med fast makker.
+- **Americano / Mexicano:** du får ny makker hver runde, og alle rangeres hver for seg. I Americano spiller du med og mot så mange forskjellige som mulig. I Mexicano spiller du fra runde 2 med og mot folk som ligger nær deg på tabellen.
+- **Team Americano / Team Mexicano:** du spiller med fast makker. I Team Mexicano møter dere lag som ligger nær dere på tabellen.
 - **Grupper + sluttspill:** først gruppespill, så A- og B-sluttspill.
 
 Med **TV-knappen** får du baner, klokke og tabell på storskjerm. Når turneringen er ferdig, skriver **Email results** en oppsummering du kan sende til alle som spilte.
@@ -40,7 +40,7 @@ forventet = 1 / (1 + 10^((motstandere − lag) / 400))
 - **resultat:** 1 for seier, 0,5 for uavgjort og 0 for tap.
 - **forventet:** sjansen for at laget vinner, regnet ut fra snittet av ratingene til spillerne på hvert lag.
 
-Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn.
+Makkeren din får samme endring, og motstanderne får den samme med motsatt fortegn. Det laget ditt vinner, taper det andre laget, så snittet i klubben holder seg rundt 1000.
 
 ## Statistikk
 
