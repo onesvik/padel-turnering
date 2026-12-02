@@ -177,13 +177,13 @@ export function PlayerProfile() {
               )}
 
               {s.partners.length > 0 && (
-                <Section title="Partners" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                <Section title="Partners" aside={<span className="text-xs text-mute">W–L</span>}>
                   <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.partners.slice(0, 8).map(relationRow)}</div>
                 </Section>
               )}
 
               {s.opponents.length > 0 && (
-                <Section title="Opponents" aside={<span className="text-xs text-mute">W–L · win rate</span>}>
+                <Section title="Opponents" aside={<span className="text-xs text-mute">W–L</span>}>
                   <div className="divide-y divide-line rounded-2xl bg-surface/60 px-4 ring-1 ring-line">{s.opponents.slice(0, 8).map(relationRow)}</div>
                 </Section>
               )}
