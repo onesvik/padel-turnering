@@ -85,9 +85,9 @@ export function EloChart({ history, names }: { history: EloStep[]; names: Readon
                 <span className="font-semibold text-ink">{Math.round(values[active]!)}</span>
                 {step ? (
                   <>
-                    {" · "}
+                    {" "}
                     <Delta n={Math.round(step.after - step.before)} />
-                    {` · ${formatDate(step.date)} · ${names.get(step.tournamentId) ?? ""}`}
+                    {` – ${formatDate(step.date)}: ${names.get(step.tournamentId) ?? ""}`}
                   </>
                 ) : (
                   " · start"
