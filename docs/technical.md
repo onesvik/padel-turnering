@@ -13,6 +13,7 @@ A phone-first web app (PWA) for running padel tournaments. It installs from the 
 - **Formats:** Americano, Mexicano, Team Americano, Team Mexicano, and Groups + playoffs (any number of groups; no playoffs, A only, or A + B; optional 3rd place match). The setup estimates rounds and playing time.
 - **Scoring:** points or games (total or first to N), sets (best of 1/3/5), or time-based with a round clock.
 - **Ranking:** Americano and Mexicano rank by average points per match, so players who sit out or join late aren't penalised. Level scores are a draw by default, or the organizer picks the winner; playoffs require one.
+- **Swap players by hand:** in Americano and Mexicano, "Swap" on the current round lets the organizer tap two players to swap them, across courts or with someone sitting out. Courts that have a score stay locked, and the next Mexicano round is drawn from the standings as usual.
 - **Mid-tournament changes:** add, remove or rename players; add, rename, substitute or withdraw teams. Walkovers are awarded automatically. Every change can be undone.
 - **Groups + playoffs:** round robin in each group in a planned order, "Start playoffs now" at any time, an A playoff for the top N per group and a B playoff for the rest. Seed 1 meets the weakest qualifier, and playoff rounds fill the courts (earlier stages first, B before A).
 - **Court booking:** from/until and changeover; the setup says how many group rounds fit and when to start the playoffs.
