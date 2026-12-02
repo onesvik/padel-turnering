@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { usePlayers, useTournaments } from "../data/store";
 import { eloStart } from "../domain/elo";
 import { headToHead, playerStats, sharedPlaces, winRate } from "../domain/stats";
-import { departmentKey, departments, type Id, isLeftOut } from "../domain/types";
+import { departmentKey, departments, type Id, isLeftOut, type Player } from "../domain/types";
 import { useRatings } from "../ui/elo";
-import { Card, Empty, PageHeader, Picker, pct, plural, Section, Segmented } from "../ui/kit";
+import { Card, Empty, Icon, PageHeader, Picker, pct, plural, Section, Segmented, Sheet, TextInput } from "../ui/kit";
 import { Avatar } from "../ui/people";
 
 type Sort = "elo" | "rate" | "sessions" | "share";
@@ -127,19 +127,7 @@ export function Stats() {
                 { v: b, set: setB },
               ].map((sel, i) =>
                 sel ? (
-                  <select
-                    key={i}
-                    value={sel.v}
-                    onChange={(e) => sel.set(e.target.value)}
-                    className="w-full rounded-xl bg-page/60 px-3 py-3 text-ink ring-1 ring-line outline-none focus:ring-2 focus:ring-accent"
-                  >
-                    <option value="">Pick player</option>
-                    {rows.map((r) => (
-                      <option key={r.p.id} value={r.p.id}>
-                        {r.p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <PlayerPick key={i} value={sel.v} players={rows.map((r) => r.p)} onChange={sel.set} />
                 ) : (
                   <span key={i} className="font-display text-xl font-extrabold text-mute">
                     VS
@@ -187,6 +175,59 @@ export function Stats() {
           </Section>
         </>
       )}
+    </>
+  );
+}
+
+/** A field that opens a sheet with a search box over the players, by name or nickname. */
+function PlayerPick({ value, players, onChange }: { value: Id; players: readonly Player[]; onChange: (id: Id) => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const picked = players.find((p) => p.id === value);
+  const q = query.trim().toLocaleLowerCase();
+  const shown = [...players]
+    .filter((p) => !q || p.name.toLocaleLowerCase().includes(q) || p.nickname?.toLocaleLowerCase().includes(q))
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full min-w-0 items-center gap-2 rounded-xl bg-page/60 px-3 py-2.5 text-left ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        {picked && <Avatar name={picked.name} photo={picked.photo} size={26} />}
+        <span className={`min-w-0 flex-1 truncate ${picked ? "font-semibold" : "text-mute"}`}>{picked?.name ?? "Pick player"}</span>
+        <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-mute" />
+      </button>
+      <Sheet open={open} onClose={close} title="Pick player">
+        <TextInput type="search" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        <div className="mt-3 divide-y divide-line">
+          {shown.length === 0 && <div className="py-3 text-sm text-mute">No one called “{query.trim()}”.</div>}
+          {shown.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                onChange(p.id);
+                close();
+              }}
+              className={`flex w-full items-center gap-3 py-2.5 text-left ${p.id === value ? "text-accent" : ""}`}
+            >
+              <Avatar name={p.name} photo={p.photo} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{p.name}</span>
+                {p.nickname && <span className="block truncate text-xs text-mute">“{p.nickname}”</span>}
+              </span>
+              {p.id === value && <Icon name="check" className="size-5 shrink-0" />}
+            </button>
+          ))}
+        </div>
+      </Sheet>
     </>
   );
 }
