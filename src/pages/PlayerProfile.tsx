@@ -166,7 +166,7 @@ export function PlayerProfile() {
                   <div className="font-display text-3xl leading-none font-extrabold tabular">{s.tournaments}</div>
                   <div className="mt-1 text-[10px] font-bold tracking-wider text-mute uppercase">Sessions</div>
                 </Card>
-                {personCard("Best friend", best)}
+                {personCard("Dynamic duo", best)}
                 {personCard("Nemesis", nemesis)}
               </div>
 
