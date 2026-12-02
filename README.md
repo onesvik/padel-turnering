@@ -18,7 +18,7 @@ Velg format, poengtelling, baner og spillere. Trykk på en bane for å føre res
 
 I Americano og Mexicano kan du trykke **Swap** på runden for å bytte spillere selv, også med de som sitter over. Baner som har fått resultat, låses.
 
-- **Americano / Mexicano:** du får ny makker hver runde, og alle rangeres hver for seg. I Mexicano spiller du fra runde 2 med og mot folk som ligger nær deg på tabellen (1. og 4. mot 2. og 3.).
+- **Americano / Mexicano:** du får ny makker hver runde, og alle rangeres hver for seg. I Americano spiller du med og mot så mange forskjellige som mulig. I Mexicano spiller du fra runde 2 med og mot folk som ligger nær deg på tabellen (1. og 4. mot 2. og 3.).
 - **Team Americano / Team Mexicano:** du spiller med fast makker. I Team Mexicano møter dere lag som ligger nær dere på tabellen.
 - **Grupper + sluttspill:** først gruppespill, så A- og B-sluttspill.
 
