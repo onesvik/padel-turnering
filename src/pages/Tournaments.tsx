@@ -35,7 +35,10 @@ export function Tournaments() {
         kicker={club ?? "Padelo"}
         title="Tournaments"
         actions={
-<IconButton icon="settings" label="Settings" onClick={() => navigate("/settings")} />
+          <>
+            <IconButton icon="help" label="How it works" onClick={() => navigate("/help")} />
+            <IconButton icon="settings" label="Settings" onClick={() => navigate("/settings")} />
+          </>
         }
       />
 
