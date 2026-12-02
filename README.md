@@ -26,7 +26,7 @@ Med **TV-knappen** får du baner, klokke og tabell på storskjerm. Når turnerin
 
 ## Elo
 
-Alle starter på 1000. Seier gir pluss, tap gir minus. Store seire og seire mot sterkere lag gir mer. Elo bestemmer aldri hvem som spiller mot hvem.
+Alle starter på 1000. Seier gir pluss, tap gir minus. Store seire og seire mot sterkere lag gir mer. Knepne tap og tap mot sterkere lag koster mindre. Elo bestemmer aldri hvem som spiller mot hvem.
 
 Etter hver kamp regnes endringen slik:
 
