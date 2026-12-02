@@ -93,7 +93,7 @@ function TournamentRow({ t, live, delay }: { t: Tournament; live?: boolean; dela
       to={`/t/${t.id}`}
       style={{ animationDelay: `${delay * 50}ms` }}
       className={`flex items-center gap-4 rounded-2xl px-4 py-3.5 ring-1 ring-line transition animate-rise hover:bg-ink/5 ${
-        live ? "bg-surface" : "bg-surface/40"
+        live ? "bg-surface" : "bg-surface/60"
       }`}
     >
       <div className="w-12 shrink-0 text-center">
